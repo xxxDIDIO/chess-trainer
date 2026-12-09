@@ -44,6 +44,28 @@ describe("arrow toggle", () => {
 });
 
 describe("arrow shape", () => {
+  it("draws all eight knight jumps as axis-aligned legs", () => {
+    const jumps = ["c2", "e2", "b3", "f3", "b5", "f5", "c6", "e6"];
+    for (const to of jumps) {
+      const points = arrowPolygon("d4", to, "white").split(" ").map((pair) => pair.split(",").map(Number));
+      const edges = points.map((p, i) => [p, points[(i + 1) % points.length]]);
+      const slanted = edges.filter(([[x1, y1], [x2, y2]]) => Math.abs(x1 - x2) > 1e-6 && Math.abs(y1 - y2) > 1e-6);
+      expect(slanted).toHaveLength(2);
+    }
+  });
+
+  it("keeps knight legs axis-aligned with the head past the target center", () => {
+    const points = arrowPolygon("b1", "c3", "white").split(" ").map((pair) => pair.split(",").map(Number));
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    expect(Math.min(...xs)).toBeCloseTo(1.4);
+    expect(Math.max(...xs)).toBeCloseTo(2.85);
+    expect(ys.filter((y) => Math.abs(y - 5.4) < 1e-6).length).toBeGreaterThan(1);
+    const edges = points.map((p, i) => [p, points[(i + 1) % points.length]]);
+    const slanted = edges.filter(([[x1, y1], [x2, y2]]) => Math.abs(x1 - x2) > 1e-6 && Math.abs(y1 - y2) > 1e-6);
+    expect(slanted).toHaveLength(2);
+  });
+
   it("draws a straight shaft except for a knight jump", () => {
     expect(isKnightStep("e2", "e4")).toBe(false);
     expect(isKnightStep("e2", "f3")).toBe(false);

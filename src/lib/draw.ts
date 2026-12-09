@@ -99,35 +99,65 @@ function offsetPoint(prev: Point | null, curr: Point, next: Point | null, half: 
   return add(curr, scale(m, limited));
 }
 
+/** Knight L as two axis-aligned rectangles plus a triangle. No rotation. */
+function knightOutline(start: Point, end: Point): Point[] {
+  const hw = SHAFT / 2;
+  const headL = 0.35;
+  const hh = HEAD_W / 2;
+  const sx = Math.sign(end.x - start.x);
+  const sy = Math.sign(end.y - start.y);
+  const verticalLong = Math.abs(end.y - start.y) === 2;
+
+  if (verticalLong) {
+    const yOuter = end.y + sy * hw;
+    const yInner = end.y - sy * hw;
+    const xOuter = sx > 0 ? start.x - hw : start.x + hw;
+    const xInner = sx > 0 ? start.x + hw : start.x - hw;
+    const tipX = end.x + sx * headL;
+    return [
+      { x: xOuter, y: start.y },
+      { x: xOuter, y: yOuter },
+      { x: end.x, y: yOuter },
+      { x: end.x, y: end.y + sy * hh },
+      { x: tipX, y: end.y },
+      { x: end.x, y: end.y - sy * hh },
+      { x: end.x, y: yInner },
+      { x: xInner, y: yInner },
+      { x: xInner, y: start.y },
+    ];
+  }
+
+  const xOuter = end.x + sx * hw;
+  const xInner = end.x - sx * hw;
+  const yOuter = sy > 0 ? start.y - hw : start.y + hw;
+  const yInner = sy > 0 ? start.y + hw : start.y - hw;
+  const tipY = end.y + sy * headL;
+  return [
+    { x: start.x, y: yOuter },
+    { x: xOuter, y: yOuter },
+    { x: xOuter, y: end.y },
+    { x: end.x + sx * hh, y: end.y },
+    { x: end.x, y: tipY },
+    { x: end.x - sx * hh, y: end.y },
+    { x: xInner, y: end.y },
+    { x: xInner, y: yInner },
+    { x: start.x, y: yInner },
+  ];
+}
+
 /** One filled outline: flat shaft, sharp knight corner, triangular head. No stroke. */
 export function arrowPolygon(from: string, to: string, orientation: "white" | "black"): string {
   const start = squareCenter(from, orientation);
   const end = squareCenter(to, orientation);
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const knight = isKnightStep(from, to);
-  const dir = knight
-    ? Math.abs(dx) > Math.abs(dy)
-      ? { x: Math.sign(dx) || 0, y: 0 }
-      : { x: 0, y: Math.sign(dy) || 0 }
-    : unit(start, end);
+  if (isKnightStep(from, to)) {
+    return knightOutline(start, end).map((point) => `${point.x},${point.y}`).join(" ");
+  }
+  const dir = unit(start, end);
   const tip = add(end, scale(dir, reach(dir) - TIP_INSET));
   const neck = add(tip, scale(dir, -HEAD_L));
-  const corner = knight
-    ? Math.abs(dx) > Math.abs(dy)
-      ? { x: end.x, y: start.y }
-      : { x: start.x, y: end.y }
-    : null;
-  const spine = corner ? [start, corner, neck] : [start, neck];
   const half = SHAFT / 2;
-  const left: Point[] = [];
-  const right: Point[] = [];
-  spine.forEach((point, index) => {
-    const prev = spine[index - 1] ?? null;
-    const next = spine[index + 1] ?? null;
-    left.push(offsetPoint(prev, point, next, half));
-    right.push(offsetPoint(prev, point, next, -half));
-  });
+  const left = [offsetPoint(null, start, neck, half), offsetPoint(start, neck, null, half)];
+  const right = [offsetPoint(null, start, neck, -half), offsetPoint(start, neck, null, -half)];
   const side = perp(dir);
   const wing = HEAD_W / 2;
   const outline = [
