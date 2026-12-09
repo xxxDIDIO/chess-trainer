@@ -72,7 +72,7 @@ export function OpeningsPage() {
   const total = data ? data.white + data.draws + data.black : 0;
 
   return (
-    <main className="board-layout">
+    <main className={tab === "lines" ? "board-layout lines-open" : "board-layout"}>
       <div className="board-stage">
         {tab === "lines" ? null : (
           <Board fen={fen} orientation={flipped ? "black" : "white"} premove={state.settings.premove} onMove={onBoardMove} />
@@ -130,19 +130,28 @@ export function OpeningsPage() {
               {error && <p className="banner bad">{error}</p>}
               <ul className="moves">
                 {data?.moves.slice(0, 10).map((move) => {
+                  const parts = wdlPercents(move.white, move.draws, move.black);
                   const sum = move.white + move.draws + move.black;
-                  const whitePct = sum ? Math.round((move.white / sum) * 100) : 0;
+                  const [whitePct, drawPct, blackPct] = parts;
                   return (
                     <li key={move.uci}>
-                      <button type="button" onClick={() => setPlay((current) => [...current, move.uci])}>
+                      <button
+                        type="button"
+                        aria-label={`${sanToRu(move.san)}: белые ${whitePct}%, ничьи ${drawPct}%, чёрные ${blackPct}%, ${sum.toLocaleString("ru-RU")} партий`}
+                        onClick={() => setPlay((current) => [...current, move.uci])}
+                      >
                         <span className="move-name">{sanToRu(move.san)}</span>
-                        <span className="move-pct">{whitePct}% белых</span>
-                        <span className="stack" aria-hidden="true">
-                          <i style={{ width: `${sum ? (move.white / sum) * 100 : 0}%` }} />
-                          <i style={{ width: `${sum ? (move.draws / sum) * 100 : 0}%` }} />
-                          <i style={{ width: `${sum ? (move.black / sum) * 100 : 0}%` }} />
+                        <span className="quiet move-games">{sum.toLocaleString("ru-RU")}</span>
+                        <span className="wdl" aria-hidden="true">
+                          <i style={{ width: `${whitePct}%` }} />
+                          <i style={{ width: `${drawPct}%` }} />
+                          <i style={{ width: `${blackPct}%` }} />
                         </span>
-                        <span className="quiet">{sum.toLocaleString("ru-RU")}</span>
+                        <span className="wdl-legend">
+                          <span><i className="swatch-w" />{whitePct}%</span>
+                          <span><i className="swatch-d" />{drawPct}%</span>
+                          <span><i className="swatch-b" />{blackPct}%</span>
+                        </span>
                       </button>
                     </li>
                   );
@@ -155,6 +164,23 @@ export function OpeningsPage() {
       </aside>
     </main>
   );
+}
+
+function wdlPercents(white: number, draws: number, black: number): [number, number, number] {
+  const sum = white + draws + black;
+  if (!sum) return [0, 0, 0];
+  const raw = [white, draws, black].map((count) => (count / sum) * 100);
+  const rounded = raw.map((value) => Math.floor(value));
+  let leftover = 100 - rounded.reduce((total, value) => total + value, 0);
+  const order = raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction);
+  for (const item of order) {
+    if (leftover <= 0) break;
+    rounded[item.index] += 1;
+    leftover -= 1;
+  }
+  return [rounded[0], rounded[1], rounded[2]];
 }
 
 function LineList({ done, onDone }: { done: string[]; onDone: (id: string) => void }) {
