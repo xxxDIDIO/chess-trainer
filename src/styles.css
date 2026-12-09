@@ -287,7 +287,8 @@ img { display: block; }
   box-sizing: border-box;
 }
 .board-stage:has(.review-board) { padding-left: 44px; }
-.review-board { position: relative; }
+.review-board { position: relative; width: min(100%, calc(100dvh - 24px)); }
+.review-board .cg-frame { width: 100%; }
 .review-board .eval-v { position: absolute; left: -34px; top: 0; bottom: 0; height: auto; width: 26px; }
 select {
   appearance: none;
