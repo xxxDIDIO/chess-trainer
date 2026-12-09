@@ -71,8 +71,8 @@ export function SettingsPage() {
           <input type="range" min={0} max={1} step={0.05} value={state.settings.volume} onChange={(event) => update((current) => patchSettings(current, { volume: Number(event.target.value) }))} />
         </label>
         <p className="quiet">
-          Фигуры: Spatial — Maurizio Monge, MIT; Kiwen Suwi — neverRare, CC BY 4.0; Chessnut — Alexis Luengas, Apache 2.0.
-          Все три лицензии разрешают коммерческое использование. Звуки Lichess, AGPL-3.0. Доска chessground, GPL-3.0. Stockfish, GPL-3.0.
+          Фигуры: классические cburnett — Colin M.L. Burnett, GPLv2+; Kiwen Suwi — neverRare, CC BY 4.0; Chessnut — Alexis Luengas, Apache 2.0.
+          Звуки Lichess, AGPL-3.0. Доска chessground, GPL-3.0. Stockfish, GPL-3.0.
         </p>
       </section>
       <section className="panel form">

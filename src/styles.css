@@ -358,20 +358,30 @@ select option { background-color: var(--surface); color: var(--ink); }
   left: 3px;
   top: 0;
   height: 100%;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 .cg-frame .cg-wrap coords.files {
   left: 0;
-  bottom: 1px;
+  bottom: 2px;
   width: 100%;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
   text-transform: lowercase;
+}
+.cg-wrap.orientation-white coords.ranks coord:nth-child(even),
+.cg-wrap.orientation-white coords.files coord:nth-child(even),
+.cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
+.cg-wrap.orientation-black coords.files coord:nth-child(odd) {
+  color: #1c1916;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.55);
+}
+.cg-wrap.orientation-white coords.ranks coord:nth-child(odd),
+.cg-wrap.orientation-white coords.files coord:nth-child(odd),
+.cg-wrap.orientation-black coords.ranks coord:nth-child(even),
+.cg-wrap.orientation-black coords.files coord:nth-child(even) {
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.75);
 }
 .cg-wrap piece { background-repeat: no-repeat; background-position: center; background-size: 88%; }
 .cg-wrap piece.white.king { background-image: var(--piece-wK); }

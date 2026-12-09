@@ -54,7 +54,7 @@ export type Settings = {
   puzzleRating: number;
   appearance: "dark" | "light";
   boardTheme: "green" | "brown" | "blue" | "wood";
-  pieceSet: "spatial" | "kiwen-suwi" | "chessnut";
+  pieceSet: "cburnett" | "kiwen-suwi" | "chessnut";
   sound: boolean;
   volume: number;
   premove: boolean;

@@ -1,11 +1,11 @@
 export const PIECE_SETS = [
   {
-    id: "spatial",
-    label: "Мягкие",
-    name: "Spatial",
-    author: "Maurizio Monge",
-    license: "MIT",
-    note: "Мягкая светотень, близко к современному «нео». Можно использовать в продукте: сохраните текст лицензии MIT.",
+    id: "cburnett",
+    label: "Классические",
+    name: "cburnett",
+    author: "Colin M.L. Burnett",
+    license: "GPLv2+",
+    note: "Обычные фигуры Стаунтона. Лицензия GPLv2+, Colin M.L. Burnett.",
   },
   {
     id: "kiwen-suwi",
@@ -13,7 +13,7 @@ export const PIECE_SETS = [
     name: "Kiwen Suwi",
     author: "neverRare",
     license: "CC BY 4.0",
-    note: "Минималистичные контуры, хорошо читаются на маленькой доске. Можно использовать в продукте с указанием автора.",
+    note: "Минималистичные контуры. CC BY 4.0, neverRare. Можно использовать в продукте с указанием автора.",
   },
   {
     id: "chessnut",
@@ -21,18 +21,18 @@ export const PIECE_SETS = [
     name: "Chessnut",
     author: "Alexis Luengas",
     license: "Apache 2.0",
-    note: "Чёткие контуры, самый устойчивый вид на маленьком размере. Можно использовать в продукте: сохраните лицензию Apache 2.0.",
+    note: "Чёткие контуры, устойчивы на маленьком размере. Apache 2.0, Alexis Luengas.",
   },
 ] as const;
 
 export type PieceSetId = (typeof PIECE_SETS)[number]["id"];
 
-export const DEFAULT_PIECE_SET: PieceSetId = "spatial";
+export const DEFAULT_PIECE_SET: PieceSetId = "cburnett";
 
 const FILES = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"] as const;
 
 export function isPieceSet(value: unknown): value is PieceSetId {
-  return PIECE_SETS.some((set) => set.id === value);
+  return value === "cburnett" || value === "kiwen-suwi" || value === "chessnut";
 }
 
 export function pieceSetById(value: unknown) {

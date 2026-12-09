@@ -115,6 +115,7 @@ export function normalizeState(raw: unknown): AppState {
       puzzleRating: Math.max(400, Math.min(1800, Math.round(numberOr(settings.puzzleRating, 700)))),
       appearance: settings.appearance === "light" ? "light" : "dark",
       boardTheme: settings.boardTheme === "brown" || settings.boardTheme === "blue" || settings.boardTheme === "wood" ? settings.boardTheme : "green",
+      // "spatial" was the short-lived default. Anyone who still has it saved gets the classic set.
       pieceSet: isPieceSet(settings.pieceSet) ? settings.pieceSet : DEFAULT_PIECE_SET,
       sound: settings.sound !== false,
       volume: Math.max(0, Math.min(1, numberOr(settings.volume, 0.8))),
