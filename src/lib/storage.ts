@@ -1,0 +1,139 @@
+import type { AppState, DayLog, Settings, Targets } from "../types";
+
+export const STORAGE_KEY = "egor-chess-v1";
+
+export const DEFAULT_TARGETS: Targets = {
+  puzzles: 30,
+  themed: 20,
+  extra: 10,
+  games: 2,
+  mateQueen: 3,
+  mateRook: 3,
+};
+
+export function emptyDay(): DayLog {
+  return {
+    puzzles: [],
+    themed: [],
+    extra: [],
+    rushPlays: 0,
+    rushBestToday: 0,
+    lessonId: null,
+    linesDone: [],
+    mateQueen: 0,
+    mateRook: 0,
+    mateStalemates: 0,
+    reviewed: [],
+    gamesSeen: [],
+    ratingLogged: false,
+    manual: {},
+  };
+}
+
+export function defaultSettings(): Settings {
+  return {
+    username: "bigbobiss",
+    lichessToken: "",
+    explorerRatings: [0, 1000, 1200],
+    targets: { ...DEFAULT_TARGETS },
+    puzzleRating: 700,
+  };
+}
+
+export function defaultState(): AppState {
+  return {
+    settings: defaultSettings(),
+    days: {},
+    themeStats: {},
+    rushBest: 0,
+    rushHistory: [],
+    ratings: [],
+    seenPuzzles: [],
+  };
+}
+
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function normalizeDay(value: unknown): DayLog {
+  const blank = emptyDay();
+  if (!value || typeof value !== "object") return blank;
+  const day = value as Partial<DayLog>;
+  return {
+    puzzles: stringList(day.puzzles),
+    themed: stringList(day.themed),
+    extra: stringList(day.extra),
+    rushPlays: numberOr(day.rushPlays, 0),
+    rushBestToday: numberOr(day.rushBestToday, 0),
+    lessonId: typeof day.lessonId === "string" ? day.lessonId : null,
+    linesDone: stringList(day.linesDone),
+    mateQueen: numberOr(day.mateQueen, 0),
+    mateRook: numberOr(day.mateRook, 0),
+    mateStalemates: numberOr(day.mateStalemates, 0),
+    reviewed: stringList(day.reviewed),
+    gamesSeen: stringList(day.gamesSeen),
+    ratingLogged: Boolean(day.ratingLogged),
+    manual: day.manual && typeof day.manual === "object" ? { ...day.manual } : {},
+  };
+}
+
+export function normalizeState(raw: unknown): AppState {
+  const base = defaultState();
+  if (!raw || typeof raw !== "object") return base;
+  const data = raw as Partial<AppState>;
+  const settings = data.settings ?? base.settings;
+  const targets = { ...DEFAULT_TARGETS, ...(settings.targets ?? {}) };
+  (Object.keys(targets) as (keyof Targets)[]).forEach((key) => {
+    targets[key] = Math.max(0, Math.round(numberOr(targets[key], DEFAULT_TARGETS[key])));
+  });
+  const days: AppState["days"] = {};
+  if (data.days && typeof data.days === "object") {
+    for (const [key, value] of Object.entries(data.days)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key)) days[key] = normalizeDay(value);
+    }
+  }
+  return {
+    settings: {
+      username: typeof settings.username === "string" && settings.username.trim() ? settings.username.trim() : "bigbobiss",
+      lichessToken: typeof settings.lichessToken === "string" ? settings.lichessToken.trim() : "",
+      explorerRatings: Array.isArray(settings.explorerRatings)
+        ? settings.explorerRatings.filter((n): n is number => typeof n === "number")
+        : [0, 1000, 1200],
+      targets,
+      puzzleRating: Math.max(400, Math.min(1800, Math.round(numberOr(settings.puzzleRating, 700)))),
+    },
+    days,
+    themeStats: data.themeStats && typeof data.themeStats === "object" ? data.themeStats : {},
+    rushBest: numberOr(data.rushBest, 0),
+    rushHistory: Array.isArray(data.rushHistory) ? data.rushHistory.filter((item) => item && typeof item.score === "number" && typeof item.date === "string") : [],
+    ratings: Array.isArray(data.ratings)
+      ? data.ratings.filter((item) => item && typeof item.rating === "number" && typeof item.date === "string")
+      : [],
+    seenPuzzles: stringList(data.seenPuzzles).slice(-300),
+  };
+}
+
+export function loadState(): AppState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return normalizeState(JSON.parse(raw));
+  } catch {
+    return defaultState();
+  }
+}
+
+export function saveState(state: AppState): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export function exportState(state: AppState): string {
+  const copy = normalizeState(JSON.parse(JSON.stringify(state)));
+  copy.settings.lichessToken = "";
+  return JSON.stringify(copy, null, 2);
+}

@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import { Chess } from "chess.js";
+import type { Puzzle } from "../types";
+import { playUci, sanToRu, solverColor, uciOf } from "../lib/notation";
+import { THEME_LABELS } from "../lib/puzzles";
+import { Board } from "./Board";
+
+type Outcome = "solved" | "failed" | "revealed";
+
+type Props = {
+  puzzle: Puzzle;
+  strict?: boolean;
+  onAttempt: (correct: boolean) => void;
+  onFinished: (outcome: Outcome) => void;
+};
+
+export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Props) {
+  const chessRef = useRef(new Chess(puzzle.fen));
+  const [fen, setFen] = useState(puzzle.fen);
+  const [ply, setPly] = useState(0);
+  const [phase, setPhase] = useState<"opp" | "user" | "solved" | "revealed" | "failed">("opp");
+  const [message, setMessage] = useState("Смотри ход соперника");
+  const [hintLevel, setHintLevel] = useState(0);
+  const [lastMove, setLastMove] = useState<[string, string] | null>(null);
+  const [tone, setTone] = useState<"" | "good" | "bad">("");
+  const tried = useRef(false);
+  const finished = useRef(false);
+  const timer = useRef<number | null>(null);
+  const onAttemptRef = useRef(onAttempt);
+  const onFinishedRef = useRef(onFinished);
+  onAttemptRef.current = onAttempt;
+  onFinishedRef.current = onFinished;
+
+  function clearTimer() {
+    if (timer.current != null) window.clearTimeout(timer.current);
+    timer.current = null;
+  }
+
+  useEffect(() => {
+    chessRef.current = new Chess(puzzle.fen);
+    setFen(puzzle.fen);
+    setPly(0);
+    setPhase("opp");
+    setMessage("Смотри ход соперника");
+    setHintLevel(0);
+    setLastMove(null);
+    setTone("");
+    tried.current = false;
+    finished.current = false;
+    const id = window.setTimeout(() => playEngineMove(0), 420);
+    return () => window.clearTimeout(id);
+    // playEngineMove is recreated each puzzle via the key on this component
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle.id]);
+
+  useEffect(() => () => clearTimer(), []);
+
+  function finish(outcome: Outcome) {
+    if (finished.current) return;
+    finished.current = true;
+    onFinishedRef.current(outcome);
+  }
+
+  function playEngineMove(index: number) {
+    const uci = puzzle.moves[index];
+    if (!uci) {
+      setPhase("solved");
+      setMessage("Верно");
+      setTone("good");
+      finish("solved");
+      return;
+    }
+    playUci(chessRef.current, uci);
+    setFen(chessRef.current.fen());
+    setLastMove([uci.slice(0, 2), uci.slice(2, 4)]);
+    const next = index + 1;
+    setPly(next);
+    if (next >= puzzle.moves.length) {
+      setPhase("solved");
+      setMessage("Верно");
+      setTone("good");
+      finish("solved");
+      return;
+    }
+    setPhase("user");
+    setMessage("Твой ход");
+    setTone("");
+  }
+
+  function onMove(from: string, to: string, promotion?: string): boolean {
+    if (phase !== "user") return false;
+    const expected = puzzle.moves[ply];
+    const uci = uciOf(from, to, promotion);
+    const copy = new Chess(chessRef.current.fen());
+    try {
+      copy.move({ from, to, promotion });
+    } catch {
+      return false;
+    }
+    if (uci !== expected) {
+      setTone("bad");
+      setMessage(strict ? "Неверно" : "Не так. Попробуй другой ход");
+      window.setTimeout(() => setTone(""), 360);
+      if (!tried.current) {
+        tried.current = true;
+        onAttemptRef.current(false);
+      }
+      if (strict) {
+        setPhase("failed");
+        finish("failed");
+      }
+      return false;
+    }
+    if (!tried.current) {
+      tried.current = true;
+      onAttemptRef.current(true);
+    }
+    playUci(chessRef.current, uci);
+    setFen(chessRef.current.fen());
+    setLastMove([from, to]);
+    setHintLevel(0);
+    const next = ply + 1;
+    setPly(next);
+    if (next >= puzzle.moves.length) {
+      setPhase("solved");
+      setMessage("Верно");
+      setTone("good");
+      finish("solved");
+      return true;
+    }
+    setPhase("opp");
+    setMessage("Ход соперника");
+    setTone("good");
+    clearTimer();
+    timer.current = window.setTimeout(() => playEngineMove(next), 380);
+    return true;
+  }
+
+  function reveal() {
+    if (phase === "solved" || phase === "revealed" || finished.current) return;
+    setPhase("revealed");
+    finish("revealed");
+    const rest = puzzle.moves.slice(ply);
+    let delay = 0;
+    rest.forEach((uci, offset) => {
+      delay += 360;
+      window.setTimeout(() => {
+        playUci(chessRef.current, uci);
+        setFen(chessRef.current.fen());
+        setLastMove([uci.slice(0, 2), uci.slice(2, 4)]);
+        setPly(ply + offset + 1);
+      }, delay);
+    });
+    setMessage("Показано решение — в зачёт не идёт");
+  }
+
+  const expected = phase === "user" ? puzzle.moves[ply] : null;
+  const hint = expected && hintLevel > 0 ? ([expected.slice(0, 2), expected.slice(2, 4)] as [string, string]) : null;
+  const themeLine = puzzle.themes
+    .filter((theme) => !(theme === "mate" && puzzle.themes.some((item) => item.startsWith("mateIn"))))
+    .map((theme) => THEME_LABELS[theme])
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" · ");
+
+  return (
+    <div className="play" data-puzzle-id={puzzle.id}>
+      <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" || phase === "failed" ? "bad" : ""}`} role="status">
+        {message}
+      </p>
+      <div className={`board-frame ${tone}`}>
+        <Board
+          fen={fen}
+          orientation={solverColor(puzzle.fen)}
+          interactive={phase === "user"}
+          lastMove={lastMove}
+          lastTone={tone === "bad" ? "bad" : "good"}
+          hint={hintLevel >= 2 ? hint : null}
+          onMove={onMove}
+        />
+        {hintLevel === 1 && hint && <span className="sr">{`Подсказка: ходи с ${hint[0]}`}</span>}
+      </div>
+      <div className="play-actions">
+        {!strict && phase === "user" && (
+          <button type="button" className="btn secondary" onClick={() => setHintLevel((level) => Math.min(2, level + 1))}>
+            {hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Подсказка"}
+          </button>
+        )}
+        {!strict && phase !== "solved" && phase !== "revealed" && (
+          <button type="button" className="btn ghost" onClick={reveal}>
+            Решение
+          </button>
+        )}
+      </div>
+      <p className="meta-line">
+        Задача {puzzle.rating}
+        {themeLine ? ` · ${themeLine}` : ""}
+        {expected && hintLevel >= 2 ? ` · ${sanToRu(expected.slice(0, 2) + expected.slice(2, 4))}` : ""}
+      </p>
+    </div>
+  );
+}

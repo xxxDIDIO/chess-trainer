@@ -1,0 +1,9 @@
+node_modules
+dist
+.netlify
+.vite
+data/cache
+*.local
+.DS_Store
+playwright-report
+test-results

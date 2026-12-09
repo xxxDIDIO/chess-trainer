@@ -1,0 +1,166 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useApp } from "../state";
+import { buildChecklist, currentStreak, displayName, hasActivity, isComplete, type CheckItem } from "../lib/plan";
+import { suggestLesson } from "../lib/lessons";
+import { addDays, formatDayKey, formatLongDate, plural } from "../lib/dates";
+import { chessComError, loadChessCom } from "../lib/chesscom";
+import { noteGames, noteRating, toggleManual } from "../lib/actions";
+import { Icon } from "../components/Icons";
+import { toast } from "../toast";
+
+export function TodayPage() {
+  const { state, today, update } = useApp();
+  const lesson = suggestLesson(state, today);
+  const items = buildChecklist(state.days[today], state.settings.targets, lesson.lesson);
+  const doneCount = items.filter((item) => item.done).length;
+  const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
+  const [liveRating, setLiveRating] = useState<number | null>(null);
+  const [gamesError, setGamesError] = useState("");
+  const [loadingGames, setLoadingGames] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    if (!state.settings.username) return;
+    setLoadingGames(true);
+    loadChessCom(state.settings.username)
+      .then((bundle) => {
+        if (!alive) return;
+        setLiveRating(bundle.rating);
+        setGamesError("");
+        update((current) => noteGames(current, bundle.games));
+      })
+      .catch((error) => {
+        if (alive) setGamesError(chessComError(error));
+      })
+      .finally(() => {
+        if (alive) setLoadingGames(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [state.settings.username, update]);
+
+  function onToggle(item: CheckItem) {
+    if (item.auto) {
+      toast("Уже засчитано по тренировке");
+      return;
+    }
+    update((current) => toggleManual(current, today, item.id));
+  }
+
+  const ratio = items.length ? doneCount / items.length : 0;
+  const cells = Array.from({ length: 28 }, (_, index) => {
+    const key = addDays(today, index - 27);
+    const day = state.days[key];
+    const status = day && isComplete(day, state.settings.targets, lesson.lesson) ? "done" : hasActivity(day) ? "partial" : "none";
+    return { key, status, today: key === today };
+  });
+
+  return (
+    <main className="page">
+      <section className="hero">
+        <div>
+          <p className="eyebrow">{formatLongDate()}</p>
+          <h1>Привет, {displayName(state.settings.username)}</h1>
+          <p className="lede">
+            {doneCount === items.length
+              ? "План на сегодня закрыт. Можно просто поиграть ещё партию."
+              : `Сделано ${doneCount} из ${items.length}. Отметки остаются на этом телефоне.`}
+          </p>
+          {liveRating != null && <p className="rating-chip">Рапид {liveRating}</p>}
+        </div>
+        <div className="hero-side">
+          <Ring value={ratio} label={`${doneCount}/${items.length}`} />
+          <p className="streak-line">
+            {streak > 0 ? `Серия ${streak} ${plural(streak, "день", "дня", "дней")}` : "Собери первый закрытый день"}
+          </p>
+        </div>
+      </section>
+
+      <section className="calendar-card">
+        <div className="section-head">
+          <h2>Последние 4 недели</h2>
+        </div>
+        <div className="calendar">
+          {cells.map((cell) => (
+            <span key={cell.key} className={`dot ${cell.status} ${cell.today ? "is-today" : ""}`} title={formatDayKey(cell.key)} />
+          ))}
+        </div>
+      </section>
+
+      <ol className="tasks">
+        {items.map((item, index) => (
+          <li key={item.id} className={item.done ? "task done" : "task"}>
+            <button
+              type="button"
+              className="tick"
+              aria-pressed={item.done}
+              aria-label={item.done ? `${item.title}: сделано` : `${item.title}: отметить`}
+              onClick={() => onToggle(item)}
+            >
+              {item.done ? <Icon name="check" /> : <span>{index + 1}</span>}
+            </button>
+            <div className="task-body">
+              <Link to={item.href}>
+                <div className="task-top">
+                  <strong>{item.title}</strong>
+                  <span>{item.target > 0 ? `${Math.min(item.current, item.target)}/${item.target}` : "—"}</span>
+                </div>
+                <div className="bar" aria-hidden="true">
+                  <span style={{ width: `${item.target > 0 ? Math.min(100, (item.current / item.target) * 100) : item.done ? 100 : 0}%` }} />
+                </div>
+                <p>{item.detail}</p>
+              </Link>
+              {item.id === "games" && (
+                <div className="task-extra">
+                  <a className="btn" href="https://www.chess.com/play/online" target="_blank" rel="noreferrer">
+                    Играть на chess.com
+                  </a>
+                  {loadingGames && <span className="quiet">Смотрю партии…</span>}
+                  {gamesError && <span className="quiet warn">{gamesError}</span>}
+                </div>
+              )}
+              {item.id === "rating" && liveRating != null && !item.done && (
+                <div className="task-extra">
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() => {
+                      update((current) => noteRating(current, today, liveRating, "auto"));
+                      toast(`Записал ${liveRating}`);
+                    }}
+                  >
+                    Записать {liveRating}
+                  </button>
+                </div>
+              )}
+              {item.id === "lesson" && <p className="quiet">{lesson.reason}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </main>
+  );
+}
+
+function Ring({ value, label }: { value: number; label: string }) {
+  const radius = 42;
+  const length = 2 * Math.PI * radius;
+  return (
+    <svg className="ring" viewBox="0 0 100 100" role="img" aria-label={`Прогресс ${label}`}>
+      <circle className="ring-track" cx="50" cy="50" r={radius} />
+      <circle
+        className="ring-value"
+        cx="50"
+        cy="50"
+        r={radius}
+        strokeDasharray={length}
+        strokeDashoffset={length * (1 - Math.max(0, Math.min(1, value)))}
+      />
+      <text x="50" y="54" textAnchor="middle">
+        {label}
+      </text>
+    </svg>
+  );
+}

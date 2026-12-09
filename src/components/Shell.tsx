@@ -1,0 +1,131 @@
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { useApp } from "../state";
+import { currentStreak, displayName } from "../lib/plan";
+import { suggestLesson } from "../lib/lessons";
+import { plural } from "../lib/dates";
+import { subscribeToast } from "../toast";
+import { Icon } from "./Icons";
+
+const MAIN = [
+  { to: "/", label: "Сегодня", icon: "home" as const, end: true },
+  { to: "/puzzles", label: "Задачи", icon: "puzzle" as const, end: false },
+  { to: "/rush", label: "Раш", icon: "timer" as const, end: false },
+  { to: "/openings", label: "Дебюты", icon: "book" as const, end: false },
+];
+
+const MORE = [
+  { to: "/mates", label: "Маты" },
+  { to: "/games", label: "Партии" },
+  { to: "/lessons", label: "Уроки" },
+  { to: "/rating", label: "Рейтинг" },
+  { to: "/settings", label: "Настройки" },
+];
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const { state, today } = useApp();
+  const location = useLocation();
+  const [more, setMore] = useState(false);
+  const [message, setMessage] = useState("");
+  const lesson = suggestLesson(state, today);
+  const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
+  const moreActive = MORE.some((item) => location.pathname.startsWith(item.to));
+
+  useEffect(() => {
+    setMore(false);
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.body.style.overflow = more ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [more]);
+
+  useEffect(() => {
+    let timer = 0;
+    const unsubscribe = subscribeToast((text) => {
+      setMessage(text);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setMessage(""), 2200);
+    });
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMore(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [more]);
+
+  const streakText = streak > 0 ? `${streak} ${plural(streak, "день", "дня", "дней")}` : "нет серии";
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#content">К содержанию</a>
+      <aside className="sidebar">
+        <div className="brand">
+          <img src="/favicon.svg" alt="" width="40" height="40" />
+          <div>
+            <strong>Тренировка</strong>
+            <span>{displayName(state.settings.username)}</span>
+          </div>
+        </div>
+        <nav className="side-nav">
+          {MAIN.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? "active" : "")}>
+              <Icon name={item.icon} />
+              {item.label}
+            </NavLink>
+          ))}
+          {MORE.map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "active" : "")}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <p className="side-streak">Серия · {streakText}</p>
+      </aside>
+      <div className="workspace">
+        <header className="mobile-bar">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          <strong>Тренировка</strong>
+          <span className="pill">{streakText}</span>
+        </header>
+        <div id="content">{children}</div>
+      </div>
+      <nav className="tabbar">
+        {MAIN.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? "active" : "")}>
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+        <button type="button" className={moreActive ? "active" : ""} onClick={() => setMore(true)} aria-haspopup="dialog">
+          <Icon name="more" />
+          <span>Ещё</span>
+        </button>
+      </nav>
+      {more && (
+        <div className="sheet-back" onClick={() => setMore(false)}>
+          <div className="sheet" role="dialog" aria-label="Разделы" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-handle" />
+            {MORE.map((item) => (
+              <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "active" : "")}>
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+      {message && <div className="toast" role="status">{message}</div>}
+    </div>
+  );
+}

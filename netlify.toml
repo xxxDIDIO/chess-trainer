@@ -1,0 +1,45 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# chess.com blocks many browser calls with a challenge that has no CORS header.
+# A same-origin proxy keeps the site static and sends a normal User-Agent.
+[[redirects]]
+  from = "/chesscom/*"
+  to = "https://api.chess.com/:splat"
+  status = 200
+  force = true
+  headers = {User-Agent = "EgorChessTrainer/1.0 (personal training app)"}
+
+# Existing files win over this rewrite, so /puzzles.json and /stockfish/* stay files.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/stockfish/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/puzzles.json"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
