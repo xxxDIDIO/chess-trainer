@@ -5,6 +5,7 @@ import { currentStreak, displayName } from "../lib/plan";
 import { suggestLesson } from "../lib/lessons";
 import { plural } from "../lib/dates";
 import { subscribeToast } from "../toast";
+import { soundPrefs } from "../lib/sounds";
 import { Icon } from "./Icons";
 
 const MAIN = [
@@ -30,6 +31,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const lesson = suggestLesson(state, today);
   const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
   const moreActive = MORE.some((item) => location.pathname.startsWith(item.to));
+  soundPrefs.enabled = state.settings.sound;
+  soundPrefs.volume = state.settings.volume;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = state.settings.appearance;
+  }, [state.settings.appearance]);
 
   useEffect(() => {
     setMore(false);

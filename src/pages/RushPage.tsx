@@ -87,6 +87,52 @@ export function RushPage() {
   const minutes = Math.floor(left / 60);
   const seconds = String(left % 60).padStart(2, "0");
 
+  if (running && puzzle) {
+    return (
+      <PuzzlePlay
+        key={puzzle.id}
+        puzzle={puzzle}
+        strict
+        side={
+          <>
+            <div className="rush-bar">
+              <strong className={left <= 30 ? "danger" : ""}>{minutes}:{seconds}</strong>
+              <span className="big-score inline">{score}</span>
+              <span className="strikes" aria-label={`Ошибки ${strikes} из 3`}>
+                {[0, 1, 2].map((index) => (
+                  <i key={index} className={index < strikes ? "used" : ""} />
+                ))}
+              </span>
+            </div>
+            <p className="quiet">Уровень задач около {target}</p>
+            <button type="button" className="btn ghost" onClick={endRun}>Закончить</button>
+          </>
+        }
+        onAttempt={() => undefined}
+        onFinished={(outcome) => {
+          if (!running || ended.current) return;
+          if (outcome === "solved") {
+            scoreRef.current += 1;
+            setScore(scoreRef.current);
+            targetRef.current = Math.min(1500, targetRef.current + 45);
+            setTarget(targetRef.current);
+            window.setTimeout(() => nextPuzzle(targetRef.current), 650);
+            return;
+          }
+          strikesRef.current += 1;
+          setStrikes(strikesRef.current);
+          if (strikesRef.current >= 3) {
+            window.setTimeout(endRun, 500);
+            return;
+          }
+          targetRef.current = Math.max(400, targetRef.current - 25);
+          setTarget(targetRef.current);
+          window.setTimeout(() => nextPuzzle(targetRef.current), 650);
+        }}
+      />
+    );
+  }
+
   return (
     <main className="page">
       <header className="page-head">
@@ -101,49 +147,6 @@ export function RushPage() {
             {pack ? "Начать" : "Загружаю задачи…"}
           </button>
         </section>
-      )}
-      {running && puzzle && (
-        <>
-          <div className="rush-bar">
-            <strong className={left <= 30 ? "danger" : ""}>{minutes}:{seconds}</strong>
-            <span className="big-score inline">{score}</span>
-            <span className="strikes" aria-label={`Ошибки ${strikes} из 3`}>
-              {[0, 1, 2].map((index) => (
-                <i key={index} className={index < strikes ? "used" : ""} />
-              ))}
-            </span>
-          </div>
-          <PuzzlePlay
-            key={puzzle.id}
-            puzzle={puzzle}
-            strict
-            onAttempt={() => undefined}
-            onFinished={(outcome) => {
-              if (!running || ended.current) return;
-              if (outcome === "solved") {
-                scoreRef.current += 1;
-                setScore(scoreRef.current);
-                targetRef.current = Math.min(1500, targetRef.current + 45);
-                setTarget(targetRef.current);
-                window.setTimeout(() => nextPuzzle(targetRef.current), 650);
-                return;
-              }
-              strikesRef.current += 1;
-              setStrikes(strikesRef.current);
-              if (strikesRef.current >= 3) {
-                window.setTimeout(endRun, 500);
-                return;
-              }
-              targetRef.current = Math.max(400, targetRef.current - 25);
-              setTarget(targetRef.current);
-              window.setTimeout(() => nextPuzzle(targetRef.current), 650);
-            }}
-          />
-          <p className="quiet">Уровень задач около {target}</p>
-          <button type="button" className="btn ghost" onClick={endRun}>
-            Закончить
-          </button>
-        </>
       )}
       {over && (
         <section className="panel center">

@@ -72,11 +72,14 @@ export function OpeningsPage() {
   const total = data ? data.white + data.draws + data.black : 0;
 
   return (
-    <main className="page">
-      <header className="page-head">
-        <h1>Дебюты</h1>
-        <p>Смотри, чем люди отвечают, и прогони три короткие линии, которые входят в план.</p>
-      </header>
+    <main className="board-layout">
+      <div className="board-stage">
+        {tab === "lines" ? null : (
+          <Board fen={fen} orientation={flipped ? "black" : "white"} premove={state.settings.premove} onMove={onBoardMove} />
+        )}
+      </div>
+      <aside className="board-side">
+      <h1>Дебюты</h1>
       <div className="segmented">
         <button type="button" className={tab === "base" ? "active" : ""} onClick={() => setParams({ tab: "base" })}>База</button>
         <button type="button" className={tab === "lines" ? "active" : ""} onClick={() => setParams({ tab: "lines" })}>Линии</button>
@@ -116,18 +119,12 @@ export function OpeningsPage() {
           {source === "masters" && (
             <p className="quiet">Сейчас партии мастеров. Это не рейтинг новичков, зато база открыта без токена.</p>
           )}
-          <div className="split">
-            <div>
-              <div className="board-frame">
-                <Board fen={fen} orientation={flipped ? "black" : "white"} onMove={onBoardMove} />
-              </div>
-              <div className="action-row">
-                <button type="button" className="btn secondary" onClick={() => setPlay((moves) => moves.slice(0, -1))} disabled={play.length === 0}>Назад</button>
-                <button type="button" className="btn ghost" onClick={() => setPlay([])}>В начало</button>
-                <button type="button" className="btn ghost" onClick={() => setFlipped((value) => !value)}>Перевернуть</button>
-              </div>
-            </div>
-            <section className="panel">
+          <div className="action-row">
+            <button type="button" className="btn secondary" onClick={() => setPlay((moves) => moves.slice(0, -1))} disabled={play.length === 0}>Назад</button>
+            <button type="button" className="btn ghost" onClick={() => setPlay([])}>В начало</button>
+            <button type="button" className="btn ghost" onClick={() => setFlipped((value) => !value)}>Перевернуть</button>
+          </div>
+          <section>
               <h2>{openingRu(data?.opening?.name)}{data?.opening?.eco ? ` · ${data.opening.eco}` : ""}</h2>
               <p className="quiet">{loading ? "Считаю партии…" : total ? `${total.toLocaleString("ru-RU")} партий` : "Нет данных"}</p>
               {error && <p className="banner bad">{error}</p>}
@@ -153,9 +150,9 @@ export function OpeningsPage() {
               </ul>
               {data && data.moves.length === 0 && !loading && <p>В базе почти нет партий на этой позиции.</p>}
             </section>
-          </div>
         </>
       )}
+      </aside>
     </main>
   );
 }

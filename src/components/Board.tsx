@@ -1,7 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Chessboard } from "react-chessboard";
+import { useEffect, useRef, useState } from "react";
+import { Chessground } from "chessground";
+import type { Api } from "chessground/api";
+import type { Color, Key } from "chessground/types";
 import { Chess } from "chess.js";
+import "chessground/assets/chessground.base.css";
 import { needsPromotion } from "../lib/notation";
+import { playSound, soundPrefs } from "../lib/sounds";
+import { useApp } from "../state";
+import {
+  DRAW_COLORS,
+  arrowHead,
+  arrowPath,
+  colorFromModifiers,
+  squareAt,
+  squareCenter,
+  toggleShape,
+  type DrawColor,
+  type DrawShape,
+} from "../lib/draw";
 
 type Props = {
   fen: string;
@@ -12,14 +28,15 @@ type Props = {
   hint?: [string, string] | null;
   arrows?: { from: string; to: string; color?: string }[];
   onMove?: (from: string, to: string, promotion?: string) => boolean;
+  premove?: boolean;
 };
 
-const PROMOTIONS = [
-  { id: "q", label: "Ф" },
-  { id: "r", label: "Л" },
-  { id: "b", label: "С" },
-  { id: "n", label: "К" },
-];
+const PROMO = [
+  { id: "q", letter: "Q", name: "ферзь" },
+  { id: "r", letter: "R", name: "ладья" },
+  { id: "b", letter: "B", name: "слон" },
+  { id: "n", letter: "N", name: "конь" },
+] as const;
 
 export function Board({
   fen,
@@ -30,122 +47,264 @@ export function Board({
   hint,
   arrows = [],
   onMove,
+  premove = false,
 }: Props) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const { state } = useApp();
+  const host = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const api = useRef<Api | null>(null);
+  const fenRef = useRef(fen);
+  const onMoveRef = useRef(onMove);
+  const interactiveRef = useRef(interactive);
+  fenRef.current = fen;
+  onMoveRef.current = onMove;
+  interactiveRef.current = interactive;
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
-  const dragged = useRef(false);
-  const turn = fen.split(" ")[1] === "b" ? "black" : "white";
+  const previousFen = useRef(fen);
+  soundPrefs.enabled = state.settings.sound;
+  soundPrefs.volume = state.settings.volume;
+  const [shapes, setShapes] = useState<DrawShape[]>([]);
+  const drawRef = useRef<{ from: string; color: DrawColor; to: string; x: number; y: number } | null>(null);
+  const [, setGhost] = useState(0);
 
   useEffect(() => {
-    setSelected(null);
-    setPending(null);
+    if (!host.current) return;
+    const ground = Chessground(host.current, {
+      coordinates: true,
+      coordinatesOnSquares: false,
+      ranksPosition: "left",
+      drawable: { enabled: false },
+    } as never);
+    api.current = ground;
+    return () => ground.destroy();
+  }, []);
+
+  useEffect(() => {
+    const ground = api.current;
+    if (!ground) return;
+    const chess = new Chess(fen);
+    const turn: Color = chess.turn() === "w" ? "white" : "black";
+    const dests = new Map<Key, Key[]>();
+    if (interactive && !pending) {
+      for (const move of chess.moves({ verbose: true })) {
+        const from = move.from as Key;
+        const list = dests.get(from) ?? [];
+        if (!list.includes(move.to as Key)) list.push(move.to as Key);
+        dests.set(from, list);
+      }
+    }
+    const autoShapes = [
+      ...(hint ? [{ orig: hint[0] as Key, dest: hint[1] as Key, brush: "green" }] : []),
+      ...arrows.map((arrow) => ({ orig: arrow.from as Key, dest: arrow.to as Key, brush: "green" })),
+    ];
+    ground.set({
+      fen,
+      orientation,
+      turnColor: turn,
+      lastMove: lastMove ? (lastMove as Key[]) : undefined,
+      check: chess.isCheck() ? turn : undefined,
+      coordinates: true,
+      coordinatesOnSquares: false,
+      viewOnly: !interactive,
+      animation: { enabled: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, duration: 180 },
+      movable: {
+        free: false,
+        color: interactive && !pending ? turn : undefined,
+        dests,
+        showDests: true,
+        events: {
+          after: (orig, dest) => {
+            if (!interactiveRef.current || !onMoveRef.current) return;
+            if (needsPromotion(fenRef.current, orig, dest)) {
+              setPending({ from: orig, to: dest });
+              return;
+            }
+            const ok = onMoveRef.current(orig, dest);
+            if (!ok) {
+              ground.set({ fen: fenRef.current });
+              playSound("illegal");
+            }
+          },
+        },
+      },
+      premovable: { enabled: premove && interactive },
+      highlight: { lastMove: true, check: true },
+      drawable: { enabled: false, visible: true, autoShapes },
+      disableContextMenu: true,
+    });
+  }, [fen, orientation, interactive, lastMove, hint, arrows, pending, premove]);
+
+  useEffect(() => {
+    const root = frame.current;
+    if (!root) return;
+    const board = () => root.querySelector("cg-board") as HTMLElement | null;
+
+    const onContext = (event: Event) => {
+      event.preventDefault();
+    };
+
+    const onDown = (event: MouseEvent) => {
+      if (event.button === 0) {
+        setShapes([]);
+        return;
+      }
+      if (event.button !== 2) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const el = board();
+      if (!el) return;
+      const square = squareAt(event.clientX, event.clientY, el.getBoundingClientRect(), orientation);
+      if (!square) return;
+      drawRef.current = { from: square, to: square, color: colorFromModifiers(event), x: event.clientX, y: event.clientY };
+      setGhost((n) => n + 1);
+    };
+
+    const onMove = (event: MouseEvent) => {
+      const current = drawRef.current;
+      if (!current) return;
+      const el = board();
+      if (!el) return;
+      const square = squareAt(event.clientX, event.clientY, el.getBoundingClientRect(), orientation);
+      if (square && square !== current.to) {
+        current.to = square;
+        setGhost((n) => n + 1);
+      }
+    };
+
+    const onUp = (event: MouseEvent) => {
+      const current = drawRef.current;
+      if (!current || event.button !== 2) return;
+      drawRef.current = null;
+      const tap = Math.hypot(event.clientX - current.x, event.clientY - current.y) < 8 || current.to === current.from;
+      setShapes((prev) =>
+        toggleShape(
+          prev,
+          tap
+            ? { kind: "highlight", square: current.from, color: current.color }
+            : { kind: "arrow", from: current.from, to: current.to, color: current.color },
+        ),
+      );
+    };
+
+    root.addEventListener("contextmenu", onContext);
+    root.addEventListener("mousedown", onDown, true);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      root.removeEventListener("contextmenu", onContext);
+      root.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [orientation]);
+
+  useEffect(() => {
+    const before = previousFen.current;
+    previousFen.current = fen;
+    if (before === fen) return;
+    const chess = new Chess(before);
+    const move = chess.moves({ verbose: true }).find((item) => {
+      const next = new Chess(before);
+      next.move(item);
+      return next.fen() === fen;
+    });
+    if (!move) return;
+    if (move.promotion) playSound("promote");
+    else if (new Chess(fen).isCheck()) playSound(new Chess(fen).isCheckmate() ? "end" : "check");
+    else if (move.captured) playSound("capture");
+    else playSound("move");
   }, [fen]);
 
-  const squareStyles = useMemo(() => {
-    const styles: Record<string, React.CSSProperties> = {};
-    const lastColor = lastTone === "bad" ? "rgba(176, 62, 48, 0.55)" : "rgba(214, 176, 84, 0.72)";
-    if (lastMove) {
-      styles[lastMove[0]] = { backgroundColor: lastColor };
-      styles[lastMove[1]] = { backgroundColor: lastColor };
-    }
-    if (hint) styles[hint[0]] = { boxShadow: "inset 0 0 0 4px #1f7a4d" };
-    if (selected) styles[selected] = { backgroundColor: "rgba(29, 67, 52, 0.45)" };
-    return styles;
-  }, [lastMove, lastTone, hint, selected]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelPromo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fen]);
 
-  function attempt(from: string, to: string, promotion?: string): boolean {
-    if (!interactive || !onMove) return false;
-    if (!promotion && needsPromotion(fen, from, to)) {
-      setPending({ from, to });
-      return false;
-    }
-    return onMove(from, to, promotion);
+  function cancelPromo() {
+    setPending(null);
+    api.current?.set({ fen: fenRef.current });
   }
 
-  const options = useMemo(
-    () => ({
-      id: "training-board",
-      position: fen,
-      boardOrientation: orientation,
-      allowDragging: interactive,
-      allowDrawingArrows: false,
-      animationDurationInMs: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180,
-      squareStyles,
-      arrows: [
-        ...(hint && hint[0] !== hint[1] ? [{ startSquare: hint[0], endSquare: hint[1], color: "rgba(31, 122, 77, 0.9)" }] : []),
-        ...arrows.map((arrow) => ({
-          startSquare: arrow.from,
-          endSquare: arrow.to,
-          color: arrow.color ?? "rgba(29, 67, 52, 0.85)",
-        })),
-      ],
-      lightSquareStyle: { backgroundColor: "#f0d9b5" },
-      darkSquareStyle: { backgroundColor: "#b58863" },
-      lightSquareNotationStyle: { color: "#8a6a45" },
-      darkSquareNotationStyle: { color: "#f6ecdc" },
-      boardStyle: { width: "100%", height: "auto", borderRadius: 0 },
-      canDragPiece: ({ piece }: { piece: { pieceType: string } }) => {
-        if (!interactive) return false;
-        return (piece.pieceType.startsWith("w") ? "white" : "black") === turn;
-      },
-      onPieceDrop: ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
-        dragged.current = true;
-        window.setTimeout(() => {
-          dragged.current = false;
-        }, 0);
-        if (!targetSquare || sourceSquare === targetSquare) return false;
-        setSelected(null);
-        return attempt(sourceSquare, targetSquare);
-      },
-      onSquareClick: ({ square }: { square: string }) => {
-        if (!interactive || dragged.current) return;
-        const chess = new Chess(fen);
-        const piece = chess.get(square as "a1");
-        const pieceColor = piece ? (piece.color === "w" ? "white" : "black") : null;
-        if (!selected) {
-          if (pieceColor === turn) setSelected(square);
-          return;
-        }
-        if (square === selected) {
-          setSelected(null);
-          return;
-        }
-        if (pieceColor === turn) {
-          setSelected(square);
-          return;
-        }
-        attempt(selected, square);
-        setSelected(null);
-      },
-    }),
-    // attempt closes over fen and selected; keeping it inside the memo is intentional
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fen, orientation, interactive, squareStyles, hint, arrows, selected, turn],
-  );
+  function choosePromo(piece: string) {
+    if (!pending || !onMoveRef.current) return;
+    const ok = onMoveRef.current(pending.from, pending.to, piece);
+    setPending(null);
+    if (!ok) {
+      api.current?.set({ fen: fenRef.current });
+      playSound("illegal");
+    }
+  }
+
+  const preview = drawRef.current;
+  const shown = preview && preview.to !== preview.from
+    ? [...shapes, { kind: "arrow" as const, from: preview.from, to: preview.to, color: preview.color }]
+    : shapes;
+  const promoColor = pending ? (new Chess(fen).turn() === "w" ? "w" : "b") : "w";
+  const growDown = pending ? (promoColor === "w") === (orientation === "white") : true;
 
   return (
-    <div className="board-shell">
-      <Chessboard options={options} />
+    <div ref={frame} className={`cg-frame ${lastTone === "bad" ? "cg-bad" : ""}`} data-board={state.settings.boardTheme}>
+      <div ref={host} className="cg-host" />
+      <svg className="draw-layer" viewBox="0 0 8 8" aria-hidden="true">
+        {shown.map((shape) =>
+          shape.kind === "highlight" ? (
+            <rect
+              key={`h-${shape.color}-${shape.square}`}
+              x={squareCenter(shape.square, orientation).x - 0.5}
+              y={squareCenter(shape.square, orientation).y - 0.5}
+              width="1"
+              height="1"
+              fill={DRAW_COLORS[shape.color]}
+              opacity="0.55"
+            />
+          ) : (
+            <g key={`a-${shape.color}-${shape.from}-${shape.to}`}>
+              <path d={arrowPath(shape.from, shape.to, orientation)} stroke={DRAW_COLORS[shape.color]} fill="none" strokeWidth="0.18" strokeLinejoin="round" strokeLinecap="round" />
+              <polygon points={arrowHead(shape.from, shape.to, orientation)} fill={DRAW_COLORS[shape.color]} />
+            </g>
+          ),
+        )}
+      </svg>
       {pending && (
-        <div className="promo" role="dialog" aria-label="Превращение пешки">
-          <p>Во что превратить пешку?</p>
-          <div className="promo-row">
-            {PROMOTIONS.map((piece) => (
+        <>
+          <button type="button" className="promo-backdrop" aria-label="Отменить превращение" onClick={cancelPromo} />
+          {PROMO.map((piece, index) => {
+            const rank = growDown ? Number(pending.to[1]) - index : Number(pending.to[1]) + index;
+            const square = `${pending.to[0]}${rank}`;
+            const pos = squareCenter(square, orientation);
+            return (
               <button
                 key={piece.id}
                 type="button"
-                onClick={() => {
-                  const move = pending;
-                  setPending(null);
-                  onMove?.(move.from, move.to, piece.id);
-                }}
+                className="promo-piece"
+                style={{ left: `${((pos.x - 0.5) / 8) * 100}%`, top: `${((pos.y - 0.5) / 8) * 100}%` }}
+                aria-label={piece.name}
+                onClick={() => choosePromo(piece.id)}
               >
-                {piece.label}
+                <img src={`${import.meta.env.BASE_URL}pieces/cburnett/${promoColor}${piece.letter}.svg`} alt="" />
               </button>
-            ))}
-          </div>
-        </div>
+            );
+          })}
+          <button
+            type="button"
+            className="promo-piece promo-cancel"
+            style={cancelStyle(pending.to, growDown, orientation)}
+            aria-label="Отмена"
+            onClick={cancelPromo}
+          >
+            ×
+          </button>
+        </>
       )}
     </div>
   );
+}
+
+function cancelStyle(to: string, growDown: boolean, orientation: "white" | "black"): { left: string; top: string } {
+  const rank = growDown ? Number(to[1]) - 4 : Number(to[1]) + 4;
+  const pos = squareCenter(`${to[0]}${rank}`, orientation);
+  return { left: `${((pos.x - 0.5) / 8) * 100}%`, top: `${((pos.y - 0.5) / 8) * 100}%` };
 }

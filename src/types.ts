@@ -52,6 +52,11 @@ export type Settings = {
   explorerRatings: number[];
   targets: Targets;
   puzzleRating: number;
+  appearance: "dark" | "light";
+  boardTheme: "green" | "brown" | "blue" | "wood";
+  sound: boolean;
+  volume: number;
+  premove: boolean;
 };
 
 export type AppState = {

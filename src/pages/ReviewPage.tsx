@@ -22,14 +22,6 @@ export function ReviewPage() {
   const [progress, setProgress] = useState(0);
   const [ply, setPly] = useState(0);
   const [error, setError] = useState("");
-  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 960px)").matches);
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 960px)");
-    const onChange = () => setWide(media.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
 
   useEffect(() => {
     const known = recallGame(uuid);
@@ -151,15 +143,10 @@ export function ReviewPage() {
   }
 
   return (
-    <main className="page wide">
-      <header className="page-head">
-        <p className="eyebrow"><Link to="/games">Партии</Link></p>
-        <h1>{game.white.username} — {game.black.username}</h1>
-        <p>Ты играл {side === "w" ? "белыми" : "чёрными"}. Оценка — короткий поиск Stockfish, это не разбор chess.com.</p>
-      </header>
-      <div className="review-grid">
-        <EvalBar cp={info?.cp ?? null} mate={info?.mate ?? null} vertical={wide} />
-        <div className={`board-frame ${mark === "blunder" || mark === "mistake" ? "bad" : ""}`}>
+    <main className="board-layout">
+      <div className="board-stage">
+        <div className="review-board">
+          <EvalBar cp={info?.cp ?? null} mate={info?.mate ?? null} vertical />
           <Board
             fen={replay.fens[ply]}
             orientation={side === "w" ? "white" : "black"}
@@ -169,7 +156,11 @@ export function ReviewPage() {
             arrows={arrow}
           />
         </div>
-        <section className="panel review-side">
+      </div>
+      <aside className="board-side">
+        <p className="eyebrow"><Link to="/games">Партии</Link></p>
+        <h1>{game.white.username} — {game.black.username}</h1>
+        <p className="quiet">Ты играл {side === "w" ? "белыми" : "чёрными"}. Короткий поиск Stockfish.</p>
           <div className="stat-row">
             <span>Точность {summary?.accuracy != null ? `${summary.accuracy}%` : "…"}</span>
             <span>Зевки {summary?.blunders ?? 0}</span>
@@ -218,8 +209,7 @@ export function ReviewPage() {
               Запустить разбор снова
             </button>
           )}
-        </section>
-      </div>
+      </aside>
     </main>
   );
 }

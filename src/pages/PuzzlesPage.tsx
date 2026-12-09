@@ -77,12 +77,10 @@ export function PuzzlesPage() {
     mode === "main" ? day?.puzzles.length ?? 0 : mode === "themed" ? day?.themed.length ?? 0 : day?.extra.length ?? 0;
   const target = mode === "main" ? state.settings.targets.puzzles : mode === "themed" ? state.settings.targets.themed : state.settings.targets.extra;
 
-  return (
-    <main className="page">
-      <header className="page-head">
-        <h1>Задачи</h1>
-        <p>Первый ход делает соперник. Найди всю линию. В зачёт идёт решение без подсказки «Решение».</p>
-      </header>
+  const filters = (
+    <>
+      <h1>Задачи</h1>
+      <p className="quiet">Первый ход — соперника. Найди всю линию.</p>
       <div className="segmented" role="tablist">
         {(
           [
@@ -96,49 +94,46 @@ export function PuzzlesPage() {
           </button>
         ))}
       </div>
-      <div className="chips">
-        {THEME_FILTERS.map((filter) => (
-          <button
-            key={filter.id || "all"}
-            type="button"
-            className={theme === filter.id && (filter.id || mode === "themed") ? "active" : ""}
-            onClick={() => setTheme(filter.id)}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+      <label className="quiet">
+        Тема
+        <select value={theme} onChange={(event) => setTheme(event.target.value)}>
+          {THEME_FILTERS.map((filter) => (
+            <option key={filter.id || "all"} value={filter.id}>{filter.label}</option>
+          ))}
+        </select>
+      </label>
       <div className="stat-row">
         <span>Сегодня {Math.min(progress, target)} из {target}</span>
-        <span>Рейтинг задач {state.settings.puzzleRating}{delta != null && delta !== 0 ? ` (${delta > 0 ? "+" : ""}${delta})` : ""}</span>
+        <span>Рейтинг {state.settings.puzzleRating}{delta != null && delta !== 0 ? ` (${delta > 0 ? "+" : ""}${delta})` : ""}</span>
       </div>
-      {error && <p className="banner bad">{error}</p>}
-      {!error && !current && <p className="banner">Загружаю задачи…</p>}
-      {current && (
-        <PuzzlePlay
-          key={current.id}
-          puzzle={current}
-          onAttempt={(correct) => {
-            const before = state.settings.puzzleRating;
-            update((app) => rememberPuzzle(notePuzzleAttempt(app, current, correct), current.id));
-            setDelta(nextPuzzleRating(before, current.rating, correct) - before);
-          }}
-          onFinished={(outcome) => {
-            if (outcome === "solved") {
-              update((app) => notePuzzleSolved(app, today, mode, current.id));
-            }
-            if (outcome !== "failed") window.setTimeout(() => setRound((value) => value + 1), outcome === "solved" ? 700 : 400);
-          }}
-        />
-      )}
-      {current && (
-        <div className="after-board">
-          <button type="button" className="btn ghost" onClick={() => setRound((value) => value + 1)}>
-            Другая задача
-          </button>
-        </div>
-      )}
-      <p className="footnote">Задачи из открытой базы Lichess, лицензия CC0. С chess.com ничего не берётся.</p>
-    </main>
+      <button type="button" className="btn ghost" onClick={() => setRound((value) => value + 1)}>Другая задача</button>
+      <p className="footnote">Задачи Lichess, CC0. Правый клик — стрелка, повторный клик снимает её, левый клик стирает все.</p>
+    </>
+  );
+
+  if (error || !current) {
+    return (
+      <main className="board-layout">
+        <div className="board-stage" />
+        <aside className="board-side">{filters}{error ? <p className="banner bad">{error}</p> : <p className="banner">Загружаю задачи…</p>}</aside>
+      </main>
+    );
+  }
+
+  return (
+    <PuzzlePlay
+      key={current.id}
+      puzzle={current}
+      side={filters}
+      onAttempt={(correct) => {
+        const before = state.settings.puzzleRating;
+        update((app) => rememberPuzzle(notePuzzleAttempt(app, current, correct), current.id));
+        setDelta(nextPuzzleRating(before, current.rating, correct) - before);
+      }}
+      onFinished={(outcome) => {
+        if (outcome === "solved") update((app) => notePuzzleSolved(app, today, mode, current.id));
+        if (outcome !== "failed") window.setTimeout(() => setRound((value) => value + 1), outcome === "solved" ? 700 : 400);
+      }}
+    />
   );
 }

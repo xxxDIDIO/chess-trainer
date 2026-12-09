@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Puzzle } from "../types";
-import { playUci, sanToRu, solverColor, uciOf } from "../lib/notation";
+import { playUci, solverColor, uciOf } from "../lib/notation";
 import { THEME_LABELS } from "../lib/puzzles";
 import { Board } from "./Board";
+import { playSound } from "../lib/sounds";
+import type { ReactNode } from "react";
 
 type Outcome = "solved" | "failed" | "revealed";
 
 type Props = {
   puzzle: Puzzle;
   strict?: boolean;
+  side?: ReactNode;
   onAttempt: (correct: boolean) => void;
   onFinished: (outcome: Outcome) => void;
 };
 
-export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Props) {
+export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished }: Props) {
   const chessRef = useRef(new Chess(puzzle.fen));
   const [fen, setFen] = useState(puzzle.fen);
   const [ply, setPly] = useState(0);
@@ -79,6 +82,7 @@ export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Pr
       setPhase("solved");
       setMessage("Верно");
       setTone("good");
+      playSound("correct");
       finish("solved");
       return;
     }
@@ -99,6 +103,7 @@ export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Pr
     }
     if (uci !== expected) {
       setTone("bad");
+      playSound("wrong");
       setMessage(strict ? "Неверно" : "Не так. Попробуй другой ход");
       window.setTimeout(() => setTone(""), 360);
       if (!tried.current) {
@@ -125,6 +130,7 @@ export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Pr
       setPhase("solved");
       setMessage("Верно");
       setTone("good");
+      playSound("correct");
       finish("solved");
       return true;
     }
@@ -164,11 +170,8 @@ export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Pr
     .join(" · ");
 
   return (
-    <div className="play" data-puzzle-id={puzzle.id}>
-      <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" || phase === "failed" ? "bad" : ""}`} role="status">
-        {message}
-      </p>
-      <div className={`board-frame ${tone}`}>
+    <main className="board-layout" data-puzzle-id={puzzle.id}>
+      <div className="board-stage">
         <Board
           fen={fen}
           orientation={solverColor(puzzle.fen)}
@@ -180,23 +183,28 @@ export function PuzzlePlay({ puzzle, strict = false, onAttempt, onFinished }: Pr
         />
         {hintLevel === 1 && hint && <span className="sr">{`Подсказка: ходи с ${hint[0]}`}</span>}
       </div>
-      <div className="play-actions">
-        {!strict && phase === "user" && (
-          <button type="button" className="btn secondary" onClick={() => setHintLevel((level) => Math.min(2, level + 1))}>
-            {hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Подсказка"}
-          </button>
-        )}
-        {!strict && phase !== "solved" && phase !== "revealed" && (
-          <button type="button" className="btn ghost" onClick={reveal}>
-            Решение
-          </button>
-        )}
-      </div>
-      <p className="meta-line">
-        Задача {puzzle.rating}
-        {themeLine ? ` · ${themeLine}` : ""}
-        {expected && hintLevel >= 2 ? ` · ${sanToRu(expected.slice(0, 2) + expected.slice(2, 4))}` : ""}
-      </p>
-    </div>
+      <aside className="board-side">
+        <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" || phase === "failed" ? "bad" : ""}`} role="status">
+          {message}
+        </p>
+        {side}
+        <div className="play-actions">
+          {!strict && phase === "user" && (
+            <button type="button" className="btn secondary" onClick={() => setHintLevel((level) => Math.min(2, level + 1))}>
+              {hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Подсказка"}
+            </button>
+          )}
+          {!strict && phase !== "solved" && phase !== "revealed" && (
+            <button type="button" className="btn ghost" onClick={reveal}>
+              Решение
+            </button>
+          )}
+        </div>
+        <p className="meta-line">
+          Задача {puzzle.rating}
+          {themeLine ? ` · ${themeLine}` : ""}
+        </p>
+      </aside>
+    </main>
   );
 }

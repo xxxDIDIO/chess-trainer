@@ -37,6 +37,11 @@ export function defaultSettings(): Settings {
     explorerRatings: [0, 1000, 1200],
     targets: { ...DEFAULT_TARGETS },
     puzzleRating: 700,
+    appearance: "dark",
+    boardTheme: "green",
+    sound: true,
+    volume: 0.8,
+    premove: true,
   };
 }
 
@@ -106,6 +111,11 @@ export function normalizeState(raw: unknown): AppState {
         : [0, 1000, 1200],
       targets,
       puzzleRating: Math.max(400, Math.min(1800, Math.round(numberOr(settings.puzzleRating, 700)))),
+      appearance: settings.appearance === "light" ? "light" : "dark",
+      boardTheme: settings.boardTheme === "brown" || settings.boardTheme === "blue" || settings.boardTheme === "wood" ? settings.boardTheme : "green",
+      sound: settings.sound !== false,
+      volume: Math.max(0, Math.min(1, numberOr(settings.volume, 0.8))),
+      premove: settings.premove !== false,
     },
     days,
     themeStats: data.themeStats && typeof data.themeStats === "object" ? data.themeStats : {},

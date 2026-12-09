@@ -151,11 +151,13 @@ export function MatesPage() {
   const rook = day?.mateRook ?? 0;
 
   return (
-    <main className="page">
-      <header className="page-head">
-        <h1>Маты</h1>
-        <p>Ферзь {queen} из {state.settings.targets.mateQueen} · ладья {rook} из {state.settings.targets.mateRook}. Пат не считается.</p>
-      </header>
+    <main className="board-layout">
+      <div className="board-stage" data-fen={fen ?? ""}>
+        {fen && <Board fen={fen} orientation="white" interactive={!thinking && !over} premove={state.settings.premove} onMove={onMove} />}
+      </div>
+      <aside className="board-side">
+      <h1>Маты</h1>
+      <p className="quiet">Ферзь {queen} из {state.settings.targets.mateQueen} · ладья {rook} из {state.settings.targets.mateRook}. Пат не считается.</p>
       <div className="segmented">
         <button type="button" className={kind === "queen" ? "active" : ""} onClick={() => setKind("queen")}>Ферзь</button>
         <button type="button" className={kind === "rook" ? "active" : ""} onClick={() => setKind("rook")}>Ладья</button>
@@ -166,11 +168,6 @@ export function MatesPage() {
         <button type="button" className="btn secondary" onClick={() => start(kind, "trap")}>Ловушка на пат</button>
       </div>
       <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" ? "bad" : ""}`} role="status">{message}</p>
-      {fen && (
-        <div className={`board-frame ${tone}`} data-fen={fen}>
-          <Board fen={fen} orientation="white" interactive={!thinking && !over} onMove={onMove} />
-        </div>
-      )}
       <div className="stat-row">
         <span>{fen ? `Твои ходы: ${moves}` : "Позиция не выбрана"}</span>
         <span>
@@ -192,7 +189,8 @@ export function MatesPage() {
           Повторить движок
         </button>
       )}
-      <p className="footnote">Движок Stockfish 19 lite работает в браузере и защищает одинокого короля.</p>
+      <p className="footnote">Движок Stockfish 19 lite защищает одинокого короля. Правый клик рисует стрелку.</p>
+      </aside>
     </main>
   );
 }

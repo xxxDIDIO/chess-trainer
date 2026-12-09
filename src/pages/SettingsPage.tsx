@@ -31,6 +31,28 @@ export function SettingsPage() {
         <p>Всё хранится в этом браузере. Ноль в числе выключает пункт плана.</p>
       </header>
       <section className="panel form">
+        <h2>Доска и звук</h2>
+        <div className="segmented">
+          <button type="button" className={state.settings.appearance === "dark" ? "active" : ""} onClick={() => update((current) => patchSettings(current, { appearance: "dark" }))}>Тёмная</button>
+          <button type="button" className={state.settings.appearance === "light" ? "active" : ""} onClick={() => update((current) => patchSettings(current, { appearance: "light" }))}>Светлая</button>
+        </div>
+        <div className="chips">
+          {(["green", "brown", "blue", "wood"] as const).map((theme) => (
+            <button key={theme} type="button" className={state.settings.boardTheme === theme ? "active" : ""} onClick={() => update((current) => patchSettings(current, { boardTheme: theme }))}>
+              {theme === "green" ? "Зелёная" : theme === "brown" ? "Коричневая" : theme === "blue" ? "Синяя" : "Дерево"}
+            </button>
+          ))}
+        </div>
+        <label>
+          <input type="checkbox" checked={state.settings.sound} onChange={(event) => update((current) => patchSettings(current, { sound: event.target.checked }))} /> Звуки
+        </label>
+        <label>
+          Громкость
+          <input type="range" min={0} max={1} step={0.05} value={state.settings.volume} onChange={(event) => update((current) => patchSettings(current, { volume: Number(event.target.value) }))} />
+        </label>
+        <p className="quiet">Фигуры cburnett (общественное достояние). Звуки Lichess, AGPL-3.0. Доска chessground, GPL-3.0. Stockfish, GPL-3.0.</p>
+      </section>
+      <section className="panel form">
         <label>
           Имя на chess.com
           <input
