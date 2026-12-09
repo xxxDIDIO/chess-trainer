@@ -7,6 +7,7 @@ import "chessground/assets/chessground.base.css";
 import { needsPromotion } from "../lib/notation";
 import { playSound, soundPrefs } from "../lib/sounds";
 import { useApp } from "../state";
+import { pieceSrc, pieceVars } from "../lib/pieces";
 import {
   DRAW_COLORS,
   arrowHead,
@@ -246,7 +247,13 @@ export function Board({
   const growDown = pending ? (promoColor === "w") === (orientation === "white") : true;
 
   return (
-    <div ref={frame} className={`cg-frame ${lastTone === "bad" ? "cg-bad" : ""}`} data-board={state.settings.boardTheme}>
+    <div
+      ref={frame}
+      className={`cg-frame ${lastTone === "bad" ? "cg-bad" : ""}`}
+      data-board={state.settings.boardTheme}
+      data-pieces={state.settings.pieceSet}
+      style={pieceVars(state.settings.pieceSet)}
+    >
       <div ref={host} className="cg-host" />
       <svg className="draw-layer" viewBox="0 0 8 8" aria-hidden="true">
         {shown.map((shape) =>
@@ -279,12 +286,12 @@ export function Board({
               <button
                 key={piece.id}
                 type="button"
-                className="promo-piece"
+                className={`promo-piece ${promoColor === "w" ? "for-white" : "for-black"}`}
                 style={{ left: `${((pos.x - 0.5) / 8) * 100}%`, top: `${((pos.y - 0.5) / 8) * 100}%` }}
                 aria-label={piece.name}
                 onClick={() => choosePromo(piece.id)}
               >
-                <img src={`${import.meta.env.BASE_URL}pieces/cburnett/${promoColor}${piece.letter}.svg`} alt="" />
+                <img src={pieceSrc(state.settings.pieceSet, `${promoColor}${piece.letter}`)} alt="" />
               </button>
             );
           })}

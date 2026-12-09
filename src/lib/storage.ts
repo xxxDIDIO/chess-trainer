@@ -1,4 +1,5 @@
 import type { AppState, DayLog, Settings, Targets } from "../types";
+import { DEFAULT_PIECE_SET, isPieceSet } from "./pieces";
 
 export const STORAGE_KEY = "egor-chess-v1";
 
@@ -39,6 +40,7 @@ export function defaultSettings(): Settings {
     puzzleRating: 700,
     appearance: "dark",
     boardTheme: "green",
+    pieceSet: DEFAULT_PIECE_SET,
     sound: true,
     volume: 0.8,
     premove: true,
@@ -113,6 +115,7 @@ export function normalizeState(raw: unknown): AppState {
       puzzleRating: Math.max(400, Math.min(1800, Math.round(numberOr(settings.puzzleRating, 700)))),
       appearance: settings.appearance === "light" ? "light" : "dark",
       boardTheme: settings.boardTheme === "brown" || settings.boardTheme === "blue" || settings.boardTheme === "wood" ? settings.boardTheme : "green",
+      pieceSet: isPieceSet(settings.pieceSet) ? settings.pieceSet : DEFAULT_PIECE_SET,
       sound: settings.sound !== false,
       volume: Math.max(0, Math.min(1, numberOr(settings.volume, 0.8))),
       premove: settings.premove !== false,

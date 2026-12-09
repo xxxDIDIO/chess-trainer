@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import { patchSettings } from "../lib/actions";
 import { defaultState, exportState, normalizeState } from "../lib/storage";
 import type { Targets } from "../types";
+import { PIECE_SETS, pieceSetById, pieceSrc } from "../lib/pieces";
 import { toast } from "../toast";
 
 const FIELDS: { key: keyof Targets; label: string }[] = [
@@ -43,6 +44,25 @@ export function SettingsPage() {
             </button>
           ))}
         </div>
+        <div className="piece-choices" role="radiogroup" aria-label="Набор фигур">
+          {PIECE_SETS.map((set) => (
+            <button
+              key={set.id}
+              type="button"
+              role="radio"
+              aria-checked={state.settings.pieceSet === set.id}
+              className={state.settings.pieceSet === set.id ? "active" : ""}
+              onClick={() => update((current) => patchSettings(current, { pieceSet: set.id }))}
+            >
+              <span className="piece-sample">
+                <img src={pieceSrc(set.id, "wN")} alt="" />
+                <img src={pieceSrc(set.id, "bN")} alt="" />
+              </span>
+              {set.label}
+            </button>
+          ))}
+        </div>
+        <p className="quiet">{pieceSetById(state.settings.pieceSet).note}</p>
         <label>
           <input type="checkbox" checked={state.settings.sound} onChange={(event) => update((current) => patchSettings(current, { sound: event.target.checked }))} /> Звуки
         </label>
@@ -50,7 +70,10 @@ export function SettingsPage() {
           Громкость
           <input type="range" min={0} max={1} step={0.05} value={state.settings.volume} onChange={(event) => update((current) => patchSettings(current, { volume: Number(event.target.value) }))} />
         </label>
-        <p className="quiet">Фигуры cburnett (общественное достояние). Звуки Lichess, AGPL-3.0. Доска chessground, GPL-3.0. Stockfish, GPL-3.0.</p>
+        <p className="quiet">
+          Фигуры: Spatial — Maurizio Monge, MIT; Kiwen Suwi — neverRare, CC BY 4.0; Chessnut — Alexis Luengas, Apache 2.0.
+          Все три лицензии разрешают коммерческое использование. Звуки Lichess, AGPL-3.0. Доска chessground, GPL-3.0. Stockfish, GPL-3.0.
+        </p>
       </section>
       <section className="panel form">
         <label>
