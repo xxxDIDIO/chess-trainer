@@ -5,10 +5,10 @@ export type HighlightShape = { kind: "highlight"; square: string; color: DrawCol
 export type DrawShape = ArrowShape | HighlightShape;
 
 export const DRAW_COLORS: Record<DrawColor, string> = {
-  yellow: "rgba(255, 172, 28, 0.9)",
-  red: "rgba(232, 58, 48, 0.9)",
-  blue: "rgba(55, 140, 255, 0.9)",
-  green: "rgba(46, 184, 92, 0.9)",
+  yellow: "rgba(255, 170, 0, 0.75)",
+  red: "rgba(232, 58, 48, 0.75)",
+  blue: "rgba(55, 140, 255, 0.75)",
+  green: "rgba(46, 184, 92, 0.75)",
 };
 
 export function colorFromModifiers(mods: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): DrawColor {
@@ -58,49 +58,86 @@ export function squareAt(clientX: number, clientY: number, rect: DOMRect, orient
   return `${"abcdefgh"[f]}${r + 1}`;
 }
 
-function shorten(from: Point, to: Point, amount: number): Point {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  return { x: to.x - (dx / len) * amount, y: to.y - (dy / len) * amount };
+const SHAFT = 0.2;
+const HEAD_W = 0.45;
+const HEAD_L = 0.42;
+const TIP_INSET = 0.08;
+
+function add(a: Point, b: Point): Point {
+  return { x: a.x + b.x, y: a.y + b.y };
 }
 
-export function arrowPath(from: string, to: string, orientation: "white" | "black"): string {
+function scale(a: Point, k: number): Point {
+  return { x: a.x * k, y: a.y * k };
+}
+
+function perp(d: Point): Point {
+  return { x: -d.y, y: d.x };
+}
+
+/** How far a ray from a square's center can travel before it leaves the square. */
+function reach(dir: Point): number {
+  const ax = Math.abs(dir.x) < 1e-6 ? Infinity : 0.5 / Math.abs(dir.x);
+  const ay = Math.abs(dir.y) < 1e-6 ? Infinity : 0.5 / Math.abs(dir.y);
+  return Math.min(ax, ay);
+}
+
+function offsetPoint(prev: Point | null, curr: Point, next: Point | null, half: number): Point {
+  if (!prev && next) return add(curr, scale(perp(unit(curr, next)), half));
+  if (!next && prev) return add(curr, scale(perp(unit(prev, curr)), half));
+  if (!prev || !next) return curr;
+  const n1 = perp(unit(prev, curr));
+  const n2 = perp(unit(curr, next));
+  const mx = n1.x + n2.x;
+  const my = n1.y + n2.y;
+  const len = Math.hypot(mx, my);
+  if (len < 1e-6) return add(curr, scale(n1, half));
+  const m = { x: mx / len, y: my / len };
+  const denom = m.x * n1.x + m.y * n1.y;
+  const factor = Math.abs(denom) < 1e-4 ? half : half / denom;
+  const limited = Math.abs(factor) > half * 2.2 ? half * Math.sign(factor || 1) : factor;
+  return add(curr, scale(m, limited));
+}
+
+/** One filled outline: flat shaft, sharp knight corner, triangular head. No stroke. */
+export function arrowPolygon(from: string, to: string, orientation: "white" | "black"): string {
   const start = squareCenter(from, orientation);
   const end = squareCenter(to, orientation);
-  const head = 0.42;
-  if (!isKnightStep(from, to)) {
-    const tip = shorten(start, end, head);
-    return `M ${start.x} ${start.y} L ${tip.x} ${tip.y}`;
-  }
   const dx = end.x - start.x;
   const dy = end.y - start.y;
-  const corner = Math.abs(dx) > Math.abs(dy) ? { x: end.x, y: start.y } : { x: start.x, y: end.y };
-  const radius = 0.28;
-  const into = unit(start, corner);
-  const out = unit(corner, end);
-  const before = { x: corner.x - into.x * radius, y: corner.y - into.y * radius };
-  const after = { x: corner.x + out.x * radius, y: corner.y + out.y * radius };
-  const tip = shorten(after, end, head);
-  return `M ${start.x} ${start.y} L ${before.x} ${before.y} Q ${corner.x} ${corner.y} ${after.x} ${after.y} L ${tip.x} ${tip.y}`;
-}
-
-export function arrowHead(from: string, to: string, orientation: "white" | "black"): string {
-  const start = squareCenter(from, orientation);
-  const end = squareCenter(to, orientation);
-  const longHorizontal = Math.abs(end.x - start.x) > Math.abs(end.y - start.y);
-  const dir = isKnightStep(from, to)
-    ? longHorizontal
-      ? { x: 0, y: Math.sign(end.y - start.y) || 0 }
-      : { x: Math.sign(end.x - start.x) || 0, y: 0 }
+  const knight = isKnightStep(from, to);
+  const dir = knight
+    ? Math.abs(dx) > Math.abs(dy)
+      ? { x: Math.sign(dx) || 0, y: 0 }
+      : { x: 0, y: Math.sign(dy) || 0 }
     : unit(start, end);
-  const side = { x: -dir.y, y: dir.x };
-  const base = shorten(start, end, 0.08);
-  const wing = 0.22;
-  const back = 0.34;
-  const p1 = { x: base.x - dir.x * back + side.x * wing, y: base.y - dir.y * back + side.y * wing };
-  const p2 = { x: base.x - dir.x * back - side.x * wing, y: base.y - dir.y * back - side.y * wing };
-  return `${base.x},${base.y} ${p1.x},${p1.y} ${p2.x},${p2.y}`;
+  const tip = add(end, scale(dir, reach(dir) - TIP_INSET));
+  const neck = add(tip, scale(dir, -HEAD_L));
+  const corner = knight
+    ? Math.abs(dx) > Math.abs(dy)
+      ? { x: end.x, y: start.y }
+      : { x: start.x, y: end.y }
+    : null;
+  const spine = corner ? [start, corner, neck] : [start, neck];
+  const half = SHAFT / 2;
+  const left: Point[] = [];
+  const right: Point[] = [];
+  spine.forEach((point, index) => {
+    const prev = spine[index - 1] ?? null;
+    const next = spine[index + 1] ?? null;
+    left.push(offsetPoint(prev, point, next, half));
+    right.push(offsetPoint(prev, point, next, -half));
+  });
+  const side = perp(dir);
+  const wing = HEAD_W / 2;
+  const outline = [
+    ...left,
+    add(neck, scale(side, wing)),
+    tip,
+    add(neck, scale(side, -wing)),
+    ...right.reverse(),
+  ];
+  return outline.map((point) => `${point.x},${point.y}`).join(" ");
 }
 
 function unit(a: Point, b: Point): Point {

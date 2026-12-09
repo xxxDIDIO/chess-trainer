@@ -10,8 +10,7 @@ import { useApp } from "../state";
 import { pieceSrc, pieceVars } from "../lib/pieces";
 import {
   DRAW_COLORS,
-  arrowHead,
-  arrowPath,
+  arrowPolygon,
   colorFromModifiers,
   squareAt,
   squareCenter,
@@ -26,7 +25,7 @@ type Props = {
   interactive?: boolean;
   lastMove?: [string, string] | null;
   lastTone?: "good" | "bad";
-  hint?: [string, string] | null;
+  hint?: { from: string; to?: string } | null;
   arrows?: { from: string; to: string; color?: string }[];
   onMove?: (from: string, to: string, promotion?: string) => boolean;
   premove?: boolean;
@@ -65,7 +64,9 @@ export function Board({
   soundPrefs.enabled = state.settings.sound;
   soundPrefs.volume = state.settings.volume;
   const [shapes, setShapes] = useState<DrawShape[]>([]);
+  const shapesRef = useRef<DrawShape[]>([]);
   const drawRef = useRef<{ from: string; color: DrawColor; to: string; x: number; y: number } | null>(null);
+  shapesRef.current = shapes;
   const [, setGhost] = useState(0);
 
   useEffect(() => {
@@ -94,10 +95,7 @@ export function Board({
         dests.set(from, list);
       }
     }
-    const autoShapes = [
-      ...(hint ? [{ orig: hint[0] as Key, dest: hint[1] as Key, brush: "green" }] : []),
-      ...arrows.map((arrow) => ({ orig: arrow.from as Key, dest: arrow.to as Key, brush: "green" })),
-    ];
+    const autoShapes = arrows.map((arrow) => ({ orig: arrow.from as Key, dest: arrow.to as Key, brush: "green" }));
     ground.set({
       fen,
       orientation,
@@ -133,7 +131,7 @@ export function Board({
       drawable: { enabled: false, visible: true, autoShapes },
       disableContextMenu: true,
     });
-  }, [fen, orientation, interactive, lastMove, hint, arrows, pending, premove]);
+  }, [fen, orientation, interactive, lastMove, arrows, pending, premove]);
 
   useEffect(() => {
     const root = frame.current;
@@ -146,7 +144,10 @@ export function Board({
 
     const onDown = (event: MouseEvent) => {
       if (event.button === 0) {
+        drawRef.current = null;
+        shapesRef.current = [];
         setShapes([]);
+        setGhost((n) => n + 1);
         return;
       }
       if (event.button !== 2) return;
@@ -172,19 +173,20 @@ export function Board({
       }
     };
 
-    const onUp = (event: MouseEvent) => {
+    const onUp = () => {
       const current = drawRef.current;
-      if (!current || event.button !== 2) return;
+      if (!current) return;
       drawRef.current = null;
-      const tap = Math.hypot(event.clientX - current.x, event.clientY - current.y) < 8 || current.to === current.from;
-      setShapes((prev) =>
-        toggleShape(
-          prev,
-          tap
-            ? { kind: "highlight", square: current.from, color: current.color }
-            : { kind: "arrow", from: current.from, to: current.to, color: current.color },
-        ),
+      const tap = current.to === current.from;
+      const next = toggleShape(
+        shapesRef.current,
+        tap
+          ? { kind: "highlight", square: current.from, color: current.color }
+          : { kind: "arrow", from: current.from, to: current.to, color: current.color },
       );
+      shapesRef.current = next;
+      setShapes(next);
+      setGhost((n) => n + 1);
     };
 
     root.addEventListener("contextmenu", onContext);
@@ -240,9 +242,6 @@ export function Board({
   }
 
   const preview = drawRef.current;
-  const shown = preview && preview.to !== preview.from
-    ? [...shapes, { kind: "arrow" as const, from: preview.from, to: preview.to, color: preview.color }]
-    : shapes;
   const promoColor = pending ? (new Chess(fen).turn() === "w" ? "w" : "b") : "w";
   const growDown = pending ? (promoColor === "w") === (orientation === "white") : true;
 
@@ -256,7 +255,8 @@ export function Board({
     >
       <div ref={host} className="cg-host" />
       <svg className="draw-layer" viewBox="0 0 8 8" aria-hidden="true">
-        {shown.map((shape) =>
+        {hint && <HintMark from={hint.from} to={hint.to} orientation={orientation} />}
+        {shapes.map((shape) =>
           shape.kind === "highlight" ? (
             <rect
               key={`h-${shape.color}-${shape.square}`}
@@ -268,11 +268,21 @@ export function Board({
               opacity="0.55"
             />
           ) : (
-            <g key={`a-${shape.color}-${shape.from}-${shape.to}`}>
-              <path d={arrowPath(shape.from, shape.to, orientation)} stroke={DRAW_COLORS[shape.color]} fill="none" strokeWidth="0.18" strokeLinejoin="round" strokeLinecap="round" />
-              <polygon points={arrowHead(shape.from, shape.to, orientation)} fill={DRAW_COLORS[shape.color]} />
-            </g>
+            <polygon
+              key={`a-${shape.color}-${shape.from}-${shape.to}`}
+              points={arrowPolygon(shape.from, shape.to, orientation)}
+              fill={DRAW_COLORS[shape.color]}
+              stroke="none"
+            />
           ),
+        )}
+        {preview && preview.to !== preview.from && (
+          <polygon
+            key="live-preview"
+            points={arrowPolygon(preview.from, preview.to, orientation)}
+            fill={DRAW_COLORS[preview.color]}
+            stroke="none"
+          />
         )}
       </svg>
       {pending && (
@@ -307,6 +317,37 @@ export function Board({
         </>
       )}
     </div>
+  );
+}
+
+function HintMark({ from, to, orientation }: { from: string; to?: string; orientation: "white" | "black" }) {
+  const center = squareCenter(from, orientation);
+  return (
+    <g className="hint-mark">
+      <rect
+        x={center.x - 0.46}
+        y={center.y - 0.46}
+        width="0.92"
+        height="0.92"
+        rx="0.14"
+        fill="rgba(21, 101, 192, 0.5)"
+        stroke="#ffffff"
+        strokeWidth="0.07"
+      />
+      <rect
+        x={center.x - 0.46}
+        y={center.y - 0.46}
+        width="0.92"
+        height="0.92"
+        rx="0.14"
+        fill="none"
+        stroke="#0d47a1"
+        strokeWidth="0.045"
+      />
+      {to && (
+        <polygon points={arrowPolygon(from, to, orientation)} fill="rgba(21, 101, 192, 0.9)" stroke="none" />
+      )}
+    </g>
   );
 }
 

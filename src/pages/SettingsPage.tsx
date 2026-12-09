@@ -6,6 +6,13 @@ import type { Targets } from "../types";
 import { PIECE_SETS, pieceSetById, pieceSrc } from "../lib/pieces";
 import { toast } from "../toast";
 
+const BOARD_THEMES = [
+  { id: "green", label: "Зелёная" },
+  { id: "brown", label: "Коричневая" },
+  { id: "blue", label: "Синяя" },
+  { id: "wood", label: "Дерево" },
+] as const;
+
 const FIELDS: { key: keyof Targets; label: string }[] = [
   { key: "puzzles", label: "Задачи" },
   { key: "themed", label: "Темы" },
@@ -37,10 +44,19 @@ export function SettingsPage() {
           <button type="button" className={state.settings.appearance === "dark" ? "active" : ""} onClick={() => update((current) => patchSettings(current, { appearance: "dark" }))}>Тёмная</button>
           <button type="button" className={state.settings.appearance === "light" ? "active" : ""} onClick={() => update((current) => patchSettings(current, { appearance: "light" }))}>Светлая</button>
         </div>
-        <div className="chips">
-          {(["green", "brown", "blue", "wood"] as const).map((theme) => (
-            <button key={theme} type="button" className={state.settings.boardTheme === theme ? "active" : ""} onClick={() => update((current) => patchSettings(current, { boardTheme: theme }))}>
-              {theme === "green" ? "Зелёная" : theme === "brown" ? "Коричневая" : theme === "blue" ? "Синяя" : "Дерево"}
+        <div className="chips" role="radiogroup" aria-label="Цвет доски">
+          {BOARD_THEMES.map((theme) => (
+            <button
+              key={theme.id}
+              type="button"
+              role="radio"
+              aria-checked={state.settings.boardTheme === theme.id}
+              data-board={theme.id}
+              className={state.settings.boardTheme === theme.id ? "theme-chip active" : "theme-chip"}
+              onClick={() => update((current) => patchSettings(current, { boardTheme: theme.id }))}
+            >
+              <span className="board-swatch" aria-hidden="true"><i /><i /></span>
+              {theme.label}
             </button>
           ))}
         </div>
@@ -54,7 +70,7 @@ export function SettingsPage() {
               className={state.settings.pieceSet === set.id ? "active" : ""}
               onClick={() => update((current) => patchSettings(current, { pieceSet: set.id }))}
             >
-              <span className="piece-sample">
+              <span className="piece-sample" data-board={state.settings.boardTheme}>
                 <img src={pieceSrc(set.id, "wN")} alt="" />
                 <img src={pieceSrc(set.id, "bN")} alt="" />
               </span>

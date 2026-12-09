@@ -333,10 +333,10 @@ select option { background-color: var(--surface); color: var(--ink); }
   box-shadow: 0 16px 50px rgba(0, 0, 0, 0.35);
 }
 .cg-host, .cg-host .cg-wrap { width: 100%; height: 100%; }
-.cg-frame[data-board="green"] { --sq-light: #ebecd0; --sq-dark: #739552; }
-.cg-frame[data-board="brown"] { --sq-light: #f0d9b5; --sq-dark: #b58863; }
-.cg-frame[data-board="blue"] { --sq-light: #dee3e6; --sq-dark: #8ca2ad; }
-.cg-frame[data-board="wood"] { --sq-light: #e8c999; --sq-dark: #a67c52; }
+[data-board="green"] { --sq-light: #ebecd0; --sq-dark: #739552; }
+[data-board="brown"] { --sq-light: #f0d9b5; --sq-dark: #b58863; }
+[data-board="blue"] { --sq-light: #dee3e6; --sq-dark: #8ca2ad; }
+[data-board="wood"] { --sq-light: #e8c999; --sq-dark: #a67c52; }
 .cg-frame cg-board {
   background-color: var(--sq-light);
   background-image: conic-gradient(var(--sq-dark) 90deg, var(--sq-light) 0 180deg, var(--sq-dark) 0 270deg, var(--sq-light) 0);
@@ -411,8 +411,13 @@ select option { background-color: var(--surface); color: var(--ink); }
 }
 .piece-choices button.active { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
 .piece-sample { display: flex; border-radius: 8px; overflow: hidden; }
-.piece-sample img { width: 40px; height: 40px; background: #ebecd0; }
-.piece-sample img + img { background: #739552; }
+.piece-sample img { width: 40px; height: 40px; background: var(--sq-light); }
+.piece-sample img + img { background: var(--sq-dark); }
+.theme-chip { display: inline-flex; align-items: center; gap: 8px; }
+.board-swatch { display: flex; width: 28px; height: 16px; border-radius: 4px; overflow: hidden; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.board-swatch i { display: block; width: 50%; height: 100%; }
+.board-swatch i:first-child { background: var(--sq-light); }
+.board-swatch i:last-child { background: var(--sq-dark); }
 .draw-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .promo-backdrop { position: absolute; inset: 0; border: 0; background: rgba(0, 0, 0, 0.18); z-index: 6; }
 .promo-piece {

@@ -161,7 +161,13 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
   }
 
   const expected = phase === "user" ? puzzle.moves[ply] : null;
-  const hint = expected && hintLevel > 0 ? ([expected.slice(0, 2), expected.slice(2, 4)] as [string, string]) : null;
+  const hint = expected && hintLevel > 0
+    ? { from: expected.slice(0, 2), to: hintLevel >= 2 ? expected.slice(2, 4) : undefined }
+    : null;
+
+  useEffect(() => {
+    setHintLevel(0);
+  }, [ply]);
   const themeLine = puzzle.themes
     .filter((theme) => !(theme === "mate" && puzzle.themes.some((item) => item.startsWith("mateIn"))))
     .map((theme) => THEME_LABELS[theme])
@@ -178,10 +184,14 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
           interactive={phase === "user"}
           lastMove={lastMove}
           lastTone={tone === "bad" ? "bad" : "good"}
-          hint={hintLevel >= 2 ? hint : null}
+          hint={hint}
           onMove={onMove}
         />
-        {hintLevel === 1 && hint && <span className="sr">{`Подсказка: ходи с ${hint[0]}`}</span>}
+        {hint && (
+          <span className="sr">
+            {hint.to ? `Подсказка: с ${hint.from} на ${hint.to}` : `Подсказка: ходи фигурой с ${hint.from}`}
+          </span>
+        )}
       </div>
       <aside className="board-side">
         <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" || phase === "failed" ? "bad" : ""}`} role="status">
@@ -191,7 +201,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
         <div className="play-actions">
           {!strict && phase === "user" && (
             <button type="button" className="btn secondary" onClick={() => setHintLevel((level) => Math.min(2, level + 1))}>
-              {hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Подсказка"}
+              {hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Ход показан"}
             </button>
           )}
           {!strict && phase !== "solved" && phase !== "revealed" && (
