@@ -2,10 +2,12 @@ import type { ChessComGame } from "../types";
 import { dateKeyFromUnix } from "./dates";
 
 const memory = new Map<string, ChessComGame>();
+const CACHE_KEY = "egor-chesscom-v1";
 
-type Bundle = { games: ChessComGame[]; rating: number | null };
-let cache: { username: string; at: number; bundle: Bundle } | null = null;
-let inflight: { username: string; promise: Promise<Bundle> } | null = null;
+export type ChessBundle = { games: ChessComGame[]; rating: number | null; stale?: boolean };
+
+let cache: { username: string; at: number; bundle: ChessBundle } | null = null;
+let inflight: { username: string; promise: Promise<ChessBundle> } | null = null;
 
 export function isTenMinute(timeControl: string): boolean {
   return timeControl === "600" || timeControl === "600+0";
@@ -60,19 +62,69 @@ export function recallGame(uuid: string): ChessComGame | null {
   }
 }
 
-function chessUrl(path: string): string {
+export function chessSources(path: string): string[] {
   const base = import.meta.env.BASE_URL || "/";
-  return `${base.endsWith("/") ? base : `${base}/`}chesscom${path}`;
+  const root = base.endsWith("/") ? base.slice(0, -1) : base;
+  const query = encodeURIComponent(path);
+  return [
+    `https://api.chess.com${path}`,
+    `${root}/chesscom${path}`,
+    `${root}/api/chess?path=${query}`,
+  ];
 }
 
-async function fetchJson(url: string): Promise<unknown> {
+async function fetchJsonOnce(url: string): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) {
     const error = new Error(String(response.status));
     (error as Error & { status?: number }).status = response.status;
     throw error;
   }
-  return response.json();
+  const data = await response.json();
+  if (data && typeof data === "object" && "error" in data && !("archives" in data) && !("games" in data) && !("chess_rapid" in data)) {
+    throw Object.assign(new Error("bad"), { status: Number((data as { error: number }).error) || 502 });
+  }
+  return data;
+}
+
+export async function fetchChessPath(path: string): Promise<unknown> {
+  let last: unknown = new Error("chess.com");
+  for (const url of chessSources(path)) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await fetchJsonOnce(url);
+      } catch (error) {
+        last = error;
+        const status = typeof error === "object" && error && "status" in error ? Number((error as { status: number }).status) : 0;
+        if (attempt === 0 && (status === 403 || status === 429 || status >= 500 || status === 0)) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          continue;
+        }
+        break;
+      }
+    }
+  }
+  throw last;
+}
+
+function readStored(username: string): ChessBundle | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as { username?: string; games?: ChessComGame[]; rating?: number | null };
+    if (data.username?.toLowerCase() !== username.toLowerCase() || !Array.isArray(data.games)) return null;
+    return { games: data.games, rating: typeof data.rating === "number" ? data.rating : null, stale: true };
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(username: string, bundle: ChessBundle): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ username, games: bundle.games, rating: bundle.rating, at: Date.now() }));
+  } catch {
+    /* ignore quota */
+  }
 }
 
 export function chessComError(error: unknown): string {
@@ -82,27 +134,33 @@ export function chessComError(error: unknown): string {
   return "chess.com не ответил. Рейтинг можно вписать вручную, партии — отметить галочкой.";
 }
 
-async function fetchBundle(username: string): Promise<Bundle> {
+function toPath(url: string): string {
+  if (url.startsWith("https://api.chess.com")) return url.slice("https://api.chess.com".length);
+  if (url.startsWith("/chesscom")) return url.slice("/chesscom".length);
+  return url;
+}
+
+async function fetchBundle(username: string): Promise<ChessBundle> {
   const safe = encodeURIComponent(username);
   const [archivesRaw, statsRaw] = await Promise.all([
-    fetchJson(chessUrl(`/pub/player/${safe}/games/archives`)),
-    fetchJson(chessUrl(`/pub/player/${safe}/stats`)).catch(() => null),
+    fetchChessPath(`/pub/player/${safe}/games/archives`),
+    fetchChessPath(`/pub/player/${safe}/stats`).catch(() => null),
   ]);
   const archives = (archivesRaw as { archives?: string[] }).archives ?? [];
   const months = archives.slice(-2);
-  const packs = await Promise.all(
-    months.map((url) => fetchJson(url.replace("https://api.chess.com", chessUrl(""))).catch(() => ({ games: [] }))),
-  );
+  const packs = await Promise.all(months.map((url) => fetchChessPath(toPath(url)).catch(() => ({ games: [] }))));
   const games = packs
     .flatMap((pack) => ((pack as { games?: ChessComGame[] }).games ?? []))
     .filter((game) => game && typeof game.pgn === "string" && typeof game.url === "string")
     .sort((a, b) => b.end_time - a.end_time);
   rememberGames(games);
   const rating = (statsRaw as { chess_rapid?: { last?: { rating?: number } } } | null)?.chess_rapid?.last?.rating;
-  return { games, rating: typeof rating === "number" ? rating : null };
+  const bundle: ChessBundle = { games, rating: typeof rating === "number" ? rating : null };
+  writeStored(username, bundle);
+  return bundle;
 }
 
-export function loadChessCom(username: string, force = false): Promise<Bundle> {
+export function loadChessCom(username: string, force = false): Promise<ChessBundle> {
   const key = username.toLowerCase();
   if (!force && cache && cache.username === key && Date.now() - cache.at < 60_000) {
     return Promise.resolve(cache.bundle);
@@ -116,6 +174,8 @@ export function loadChessCom(username: string, force = false): Promise<Bundle> {
     })
     .catch((error) => {
       inflight = null;
+      const stored = readStored(username);
+      if (stored) return stored;
       throw error;
     });
   inflight = { username: key, promise };
