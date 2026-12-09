@@ -1,13 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppState } from "./types";
+import { adoptRemote, pullAccountState, pushAccountState, readSession, signIn, signOut, signUp, type AccountUser } from "./lib/account";
 import { dateKey } from "./lib/dates";
 import { loadState, normalizeState, saveState } from "./lib/storage";
 
 type Store = {
   state: AppState;
   today: string;
+  user: AccountUser | null;
   update: (fn: (state: AppState) => AppState) => void;
   replace: (state: AppState) => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<{ user: AccountUser; active: boolean }>;
+  signOut: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -15,10 +20,54 @@ const Ctx = createContext<Store | null>(null);
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(() => loadState());
   const [today, setToday] = useState(() => dateKey());
+  const [user, setUser] = useState<AccountUser | null>(null);
+  const canSync = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    let alive = true;
+    readSession()
+      .then(async (session) => {
+        if (!alive || !session) return;
+        try {
+          const remote = await pullAccountState();
+          const merged = adoptRemote(loadState(), remote);
+          if (!alive) return;
+          canSync.current = true;
+          setUser(session);
+          setState(merged);
+        } catch {
+          if (!alive) return;
+          canSync.current = false;
+          setUser(session);
+        }
+      })
+      .catch(() => {
+        canSync.current = false;
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     saveState(state);
-  }, [state]);
+    if (!user || !canSync.current) return;
+    const timer = window.setTimeout(() => {
+      void pushAccountState(stateRef.current).catch(() => undefined);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [state, user]);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!canSync.current) return;
+      void pushAccountState(stateRef.current).catch(() => undefined);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(dateKey()), 30_000);
@@ -33,7 +82,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setState(normalizeState(next));
   }, []);
 
-  const value = useMemo(() => ({ state, today, update, replace }), [state, today, update, replace]);
+  const doSignIn = useCallback(async (email: string, password: string) => {
+    const session = await signIn(email, password);
+    const remote = await pullAccountState();
+    const merged = adoptRemote(loadState(), remote);
+    canSync.current = true;
+    setUser(session);
+    setState(merged);
+  }, []);
+
+  const doSignUp = useCallback(async (email: string, password: string) => {
+    const result = await signUp(email, password);
+    if (!result.active) return result;
+    const remote = await pullAccountState();
+    const merged = adoptRemote(loadState(), remote);
+    canSync.current = true;
+    setUser(result.user);
+    setState(merged);
+    return result;
+  }, []);
+
+  const doSignOut = useCallback(async () => {
+    canSync.current = false;
+    await signOut();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({ state, today, user, update, replace, signIn: doSignIn, signUp: doSignUp, signOut: doSignOut }),
+    [state, today, user, update, replace, doSignIn, doSignUp, doSignOut],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -166,5 +166,7 @@ export function currentStreak(
 }
 
 export function displayName(username: string): string {
-  return username.toLowerCase() === "bigbobiss" ? "Егор" : username;
+  const name = username.trim();
+  if (!name) return "Гость";
+  return name.toLowerCase() === "bigbobiss" ? "Егор" : name;
 }

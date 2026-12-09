@@ -13,6 +13,9 @@
     "test:engine": "node scripts/test-stockfish.mjs"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/functions": "^6.2.0",
+    "@netlify/identity": "^2.0.1",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
     "react": "^19.3.1",

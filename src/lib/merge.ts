@@ -1,0 +1,83 @@
+import type { AppState, DayLog, ThemeStat } from "../types";
+import { emptyDay, normalizeState } from "./storage";
+
+function uniq(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function mergeDay(left?: DayLog, right?: DayLog): DayLog {
+  const a = left ?? emptyDay();
+  const b = right ?? emptyDay();
+  const manual = { ...b.manual };
+  for (const [key, value] of Object.entries(a.manual)) {
+    if (value) manual[key as keyof typeof manual] = true;
+  }
+  return {
+    puzzles: uniq([...a.puzzles, ...b.puzzles]),
+    themed: uniq([...a.themed, ...b.themed]),
+    extra: uniq([...a.extra, ...b.extra]),
+    rushPlays: Math.max(a.rushPlays, b.rushPlays),
+    rushBestToday: Math.max(a.rushBestToday, b.rushBestToday),
+    lessonId: a.lessonId || b.lessonId,
+    linesDone: uniq([...a.linesDone, ...b.linesDone]),
+    mateQueen: Math.max(a.mateQueen, b.mateQueen),
+    mateRook: Math.max(a.mateRook, b.mateRook),
+    mateStalemates: Math.max(a.mateStalemates, b.mateStalemates),
+    reviewed: uniq([...a.reviewed, ...b.reviewed]),
+    gamesSeen: uniq([...a.gamesSeen, ...b.gamesSeen]),
+    ratingLogged: a.ratingLogged || b.ratingLogged,
+    manual,
+  };
+}
+
+function mergeThemes(left: Record<string, ThemeStat>, right: Record<string, ThemeStat>): Record<string, ThemeStat> {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  const next: Record<string, ThemeStat> = {};
+  for (const key of keys) {
+    const a = left[key] ?? { solved: 0, failed: 0 };
+    const b = right[key] ?? { solved: 0, failed: 0 };
+    next[key] = { solved: Math.max(a.solved, b.solved), failed: Math.max(a.failed, b.failed) };
+  }
+  return next;
+}
+
+/** Union by date, keep the larger progress. The Lichess token stays on this device. */
+export function mergeAppState(local: AppState, remote: AppState | null): AppState {
+  if (!remote) return local;
+  const days: AppState["days"] = {};
+  for (const key of new Set([...Object.keys(local.days), ...Object.keys(remote.days)])) {
+    days[key] = mergeDay(local.days[key], remote.days[key]);
+  }
+  const rushByDate = new Map<string, number>();
+  for (const item of [...local.rushHistory, ...remote.rushHistory]) {
+    rushByDate.set(item.date, Math.max(rushByDate.get(item.date) ?? 0, item.score));
+  }
+  const ratingByDate = new Map<string, { rating: number; source: "auto" | "manual" }>();
+  for (const item of [...remote.ratings, ...local.ratings]) {
+    const prev = ratingByDate.get(item.date);
+    if (!prev || item.rating >= prev.rating) ratingByDate.set(item.date, { rating: item.rating, source: item.source });
+  }
+  const merged = normalizeState({
+    ...local,
+    settings: {
+      ...remote.settings,
+      ...local.settings,
+      username: local.settings.username.trim() || remote.settings.username,
+      lichessUsername: local.settings.lichessUsername.trim() || remote.settings.lichessUsername,
+      puzzleRating: Math.max(local.settings.puzzleRating, remote.settings.puzzleRating),
+      lichessToken: local.settings.lichessToken,
+    },
+    days,
+    themeStats: mergeThemes(local.themeStats, remote.themeStats),
+    rushBest: Math.max(local.rushBest, remote.rushBest),
+    rushHistory: [...rushByDate.entries()].map(([date, score]) => ({ date, score })),
+    ratings: [...ratingByDate.entries()].map(([date, point]) => ({ date, ...point })),
+    seenPuzzles: uniq([...local.seenPuzzles, ...remote.seenPuzzles]).slice(-300),
+  });
+  merged.settings.lichessToken = local.settings.lichessToken;
+  return merged;
+}
+
+export function stateForServer(state: AppState): AppState {
+  return { ...state, settings: { ...state.settings, lichessToken: "" } };
+}

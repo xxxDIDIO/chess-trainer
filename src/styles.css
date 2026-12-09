@@ -149,16 +149,32 @@ img { display: block; }
 .calendar-card, .panel, .feature, .lesson-card { padding: 16px; }
 .calendar-card { margin-top: 14px; }
 .section-head { margin-bottom: 12px; }
-.calendar { display: grid; grid-template-columns: repeat(7, 16px); gap: 8px; width: max-content; }
+.day-nav { display: flex; align-items: center; gap: 8px; }
+.day-nav .eyebrow { margin: 0; }
+.day-step {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
+}
+.day-step:disabled { opacity: 0.35; }
+.calendar { display: grid; grid-template-columns: repeat(7, 36px); gap: 6px; width: max-content; }
 .dot {
-  width: 16px;
-  height: 16px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  padding: 0;
   border-radius: 999px;
   background: var(--track);
 }
 .dot.partial { background: #e2c07a; }
 .dot.done { background: var(--green-2); }
 .dot.is-today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--gold); }
+.dot.is-selected { outline: 2px solid var(--ink); outline-offset: 2px; }
+.auth-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .tasks { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
 .task { display: grid; grid-template-columns: 48px 1fr; gap: 8px; padding: 12px; }

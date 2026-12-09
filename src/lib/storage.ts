@@ -33,7 +33,8 @@ export function emptyDay(): DayLog {
 
 export function defaultSettings(): Settings {
   return {
-    username: "bigbobiss",
+    username: "",
+    lichessUsername: "",
     lichessToken: "",
     explorerRatings: [0, 1000, 1200],
     targets: { ...DEFAULT_TARGETS },
@@ -106,7 +107,8 @@ export function normalizeState(raw: unknown): AppState {
   }
   return {
     settings: {
-      username: typeof settings.username === "string" && settings.username.trim() ? settings.username.trim() : "bigbobiss",
+      username: typeof settings.username === "string" ? settings.username.trim() : "",
+      lichessUsername: typeof settings.lichessUsername === "string" ? settings.lichessUsername.trim() : "",
       lichessToken: typeof settings.lichessToken === "string" ? settings.lichessToken.trim() : "",
       explorerRatings: Array.isArray(settings.explorerRatings)
         ? settings.explorerRatings.filter((n): n is number => typeof n === "number")

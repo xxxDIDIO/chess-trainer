@@ -24,13 +24,14 @@ const MORE = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { state, today } = useApp();
+  const { state, today, user } = useApp();
   const location = useLocation();
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
+  const moreLinks = [...MORE, user ? { to: "/profile", label: "Профиль" } : { to: "/login", label: "Войти" }];
   const lesson = suggestLesson(state, today);
   const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
-  const moreActive = MORE.some((item) => location.pathname.startsWith(item.to));
+  const moreActive = moreLinks.some((item) => location.pathname.startsWith(item.to));
   soundPrefs.enabled = state.settings.sound;
   soundPrefs.volume = state.settings.volume;
 
@@ -92,7 +93,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {item.label}
             </NavLink>
           ))}
-          {MORE.map((item) => (
+          {moreLinks.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "active" : "")}>
               {item.label}
             </NavLink>
@@ -124,7 +125,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="sheet-back" onClick={() => setMore(false)}>
           <div className="sheet" role="dialog" aria-label="Разделы" onClick={(event) => event.stopPropagation()}>
             <div className="sheet-handle" />
-            {MORE.map((item) => (
+            {moreLinks.map((item) => (
               <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? "active" : "")}>
                 {item.label}
               </NavLink>

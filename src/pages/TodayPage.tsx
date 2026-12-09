@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state";
 import { buildChecklist, currentStreak, displayName, hasActivity, isComplete, type CheckItem } from "../lib/plan";
@@ -11,17 +11,31 @@ import { toast } from "../toast";
 
 export function TodayPage() {
   const { state, today, update } = useApp();
-  const lesson = suggestLesson(state, today);
-  const items = buildChecklist(state.days[today], state.settings.targets, lesson.lesson);
+  const [selected, setSelected] = useState(today);
+  const todayRef = useRef(today);
+  const lesson = suggestLesson(state, selected);
+  const streakLesson = suggestLesson(state, today);
+  const items = buildChecklist(state.days[selected], state.settings.targets, lesson.lesson);
   const doneCount = items.filter((item) => item.done).length;
-  const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
+  const streak = currentStreak(state.days, today, state.settings.targets, streakLesson.lesson);
   const [liveRating, setLiveRating] = useState<number | null>(null);
   const [gamesError, setGamesError] = useState("");
   const [loadingGames, setLoadingGames] = useState(true);
 
   useEffect(() => {
+    const previous = todayRef.current;
+    todayRef.current = today;
+    if (previous !== today) {
+      setSelected((current) => (current === previous || current > today ? today : current));
+    }
+  }, [today]);
+
+  useEffect(() => {
     let alive = true;
-    if (!state.settings.username) return;
+    if (!state.settings.username) {
+      setLoadingGames(false);
+      return;
+    }
     setLoadingGames(true);
     loadChessCom(state.settings.username)
       .then((bundle) => {
@@ -46,7 +60,7 @@ export function TodayPage() {
       toast("Уже засчитано по тренировке");
       return;
     }
-    update((current) => toggleManual(current, today, item.id));
+    update((current) => toggleManual(current, selected, item.id));
   }
 
   const ratio = items.length ? doneCount / items.length : 0;
@@ -54,19 +68,35 @@ export function TodayPage() {
     const key = addDays(today, index - 27);
     const day = state.days[key];
     const status = day && isComplete(day, state.settings.targets, lesson.lesson) ? "done" : hasActivity(day) ? "partial" : "none";
-    return { key, status, today: key === today };
+    return { key, status, today: key === today, selected: key === selected };
   });
+
+  const [year, month, day] = selected.split("-").map(Number);
+  const selectedLabel = formatLongDate(new Date(year, month - 1, day));
 
   return (
     <main className="page">
       <section className="hero">
         <div>
-          <p className="eyebrow">{formatLongDate()}</p>
+          <div className="day-nav">
+            <button type="button" className="day-step" aria-label="Предыдущий день" onClick={() => setSelected(addDays(selected, -1))}>
+              ←
+            </button>
+            <p className="eyebrow">{selectedLabel}</p>
+            <button
+              type="button"
+              className="day-step"
+              aria-label="Следующий день"
+              disabled={selected === today}
+              onClick={() => setSelected(addDays(selected, 1))}
+            >
+              →
+            </button>
+          </div>
           <h1>Привет, {displayName(state.settings.username)}</h1>
           <p className="lede">
-            {doneCount === items.length
-              ? "План на сегодня закрыт. Можно просто поиграть ещё партию."
-              : `Сделано ${doneCount} из ${items.length}. Отметки остаются на этом телефоне.`}
+            {`Сделано ${doneCount} из ${items.length}.`}
+            {selected === today && doneCount === items.length ? " План на сегодня закрыт. Можно просто поиграть ещё партию." : ""}
           </p>
           {liveRating != null && <p className="rating-chip">Рапид {liveRating}</p>}
         </div>
@@ -84,7 +114,14 @@ export function TodayPage() {
         </div>
         <div className="calendar">
           {cells.map((cell) => (
-            <span key={cell.key} className={`dot ${cell.status} ${cell.today ? "is-today" : ""}`} title={formatDayKey(cell.key)} />
+            <button
+              key={cell.key}
+              type="button"
+              className={`dot ${cell.status} ${cell.today ? "is-today" : ""} ${cell.selected ? "is-selected" : ""}`}
+              aria-label={formatDayKey(cell.key)}
+              aria-pressed={cell.selected}
+              onClick={() => setSelected(cell.key)}
+            />
           ))}
         </div>
       </section>
@@ -121,13 +158,13 @@ export function TodayPage() {
                   {gamesError && <span className="quiet warn">{gamesError}</span>}
                 </div>
               )}
-              {item.id === "rating" && liveRating != null && !item.done && (
+              {item.id === "rating" && selected === today && liveRating != null && !item.done && (
                 <div className="task-extra">
                   <button
                     type="button"
                     className="btn secondary"
                     onClick={() => {
-                      update((current) => noteRating(current, today, liveRating, "auto"));
+                      update((current) => noteRating(current, selected, liveRating, "auto"));
                       toast(`Записал ${liveRating}`);
                     }}
                   >

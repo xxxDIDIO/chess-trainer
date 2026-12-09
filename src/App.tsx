@@ -11,6 +11,8 @@ import { ReviewPage } from "./pages/ReviewPage";
 import { LessonPage, LessonsPage } from "./pages/LessonsPage";
 import { RatingPage } from "./pages/RatingPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { LoginPage } from "./pages/LoginPage";
+import { ProfilePage } from "./pages/ProfilePage";
 
 export function App() {
   return (
@@ -29,6 +31,8 @@ export function App() {
             <Route path="/lessons/:id" element={<LessonPage />} />
             <Route path="/rating" element={<RatingPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="*" element={<TodayPage />} />
           </Routes>
         </Shell>

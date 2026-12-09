@@ -48,6 +48,7 @@ export type RatingPoint = {
 
 export type Settings = {
   username: string;
+  lichessUsername: string;
   lichessToken: string;
   explorerRatings: number[];
   targets: Targets;

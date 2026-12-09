@@ -96,6 +96,7 @@ export function SettingsPage() {
           Имя на chess.com
           <input
             value={state.settings.username}
+            placeholder="Bigbobiss"
             autoCapitalize="off"
             autoCorrect="off"
             onChange={(event) => update((current) => patchSettings(current, { username: event.target.value.trim() }))}
