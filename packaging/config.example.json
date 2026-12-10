@@ -1,0 +1,12 @@
+{
+  "smtpHost": "",
+  "smtpPort": 587,
+  "smtpUser": "",
+  "smtpPassword": "",
+  "smtpFrom": "",
+  "resendApiKey": "",
+  "googleClientId": "",
+  "googleClientSecret": "",
+  "publicUrl": "",
+  "telegramBotToken": ""
+}

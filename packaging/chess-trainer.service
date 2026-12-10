@@ -1,0 +1,11 @@
+[Unit]
+Description=Шахматная тренировка
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/chess-trainer
+ExecStart=/opt/chess-trainer/chess-trainer-linux -addr 0.0.0.0:8080
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

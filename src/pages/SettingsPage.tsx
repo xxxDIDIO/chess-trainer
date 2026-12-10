@@ -105,6 +105,17 @@ export function SettingsPage() {
       </section>
       <section className="panel form">
         <h2>План на день</h2>
+        <label>
+          Задач в день
+          <input
+            type="number"
+            min={5}
+            max={100}
+            inputMode="numeric"
+            value={state.settings.dailyGoal}
+            onChange={(event) => update((current) => patchSettings(current, { dailyGoal: Number(event.target.value) || 15 }))}
+          />
+        </label>
         {FIELDS.map((field) => (
           <label key={field.key}>
             {field.label}

@@ -667,10 +667,20 @@ iframe#nl-badge-frame { z-index: 3 !important; pointer-events: none; }
   font-weight: 700;
 }
 
+.vision-grid { display: grid; grid-template-columns: repeat(8, minmax(36px, 1fr)); gap: 4px; max-width: 420px; }
+.vision-grid button { min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; }
+.vision-grid button.active { background: var(--green); color: var(--on-accent); }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+.bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.bar-col span { width: 100%; background: var(--green); border-radius: 6px 6px 0 0; }
+.lesson-board { width: min(100%, 420px); }
+.avatar { width: 72px; height: 72px; object-fit: cover; border-radius: 16px; }
+
 @media (max-width: 879px) {
   .board-layout { display: flex; flex-direction: column; height: auto; }
-  .board-stage { height: auto; padding: 0; }
-  .cg-frame { width: 100%; border-radius: 0; }
+  .board-stage { height: auto; padding: 8px; width: 100%; }
+  .cg-frame { width: min(100vw - 16px, 100%); border-radius: 0; touch-action: none; }
+  .cg-wrap piece { touch-action: none; }
   .board-side { height: auto; border-left: 0; padding: 12px 12px calc(20px + var(--nav)); }
   .game-list li, .plain-list li { flex-direction: column; align-items: stretch; }
   .game-actions { justify-content: flex-start; }

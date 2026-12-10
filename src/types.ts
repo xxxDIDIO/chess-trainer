@@ -59,7 +59,17 @@ export type Settings = {
   sound: boolean;
   volume: number;
   premove: boolean;
+  dailyGoal: number;
+  puzzleRd: number;
 };
+
+export type PuzzleAttempt = { date: string; ok: boolean; ms: number; rating: number };
+
+export type ReviewItem = { id: string; due: string; step: number };
+
+export type FocusReport = { at: string; name: string; lines: string[]; themes: string[]; games: number };
+
+export type CourseProgress = { practiced: string[] };
 
 export type AppState = {
   settings: Settings;
@@ -69,6 +79,10 @@ export type AppState = {
   rushHistory: { date: string; score: number }[];
   ratings: RatingPoint[];
   seenPuzzles: string[];
+  attempts: PuzzleAttempt[];
+  reviews: ReviewItem[];
+  focusReport: FocusReport | null;
+  course: CourseProgress;
 };
 
 export type Puzzle = {

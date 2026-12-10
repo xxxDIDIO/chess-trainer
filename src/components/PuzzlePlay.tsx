@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import type { Puzzle } from "../types";
 import { playUci, solverColor, uciOf } from "../lib/notation";
 import { THEME_LABELS } from "../lib/puzzles";
+import { whyBest } from "../lib/explain";
 import { Board } from "./Board";
 import { playSound } from "../lib/sounds";
 import type { ReactNode } from "react";
@@ -210,6 +211,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
             </button>
           )}
         </div>
+        {phase === "solved" && <p className="quiet">{whyBest(puzzle.themes)}</p>}
         <p className="meta-line">
           Задача {puzzle.rating}
           {themeLine ? ` · ${themeLine}` : ""}

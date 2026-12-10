@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"egor-chess/server/internal/app"
 )
@@ -30,9 +31,26 @@ func main() {
 		fmt.Fprintln(os.Stderr, "В программе нет страниц сайта.")
 		os.Exit(1)
 	}
+	cfg := app.LoadConfig(app.ConfigPathNear(*data))
+	if cfg.DevMail {
+		fmt.Println("Почта не настроена. Коды подтверждения пишутся в это окно и в файл codes.log рядом с программой.")
+	}
+	_ = app.Backup(*data)
+	go func() {
+		for {
+			time.Sleep(6 * time.Hour)
+			_ = app.Backup(*data)
+		}
+	}()
+	store, err := app.OpenStore(*data)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Не читается файл данных %s\n", *data)
+		os.Exit(1)
+	}
+	app.StartTelegram(cfg.TelegramBotToken, store)
 	fmt.Printf("Тренировка открыта: http://%s\n", *addr)
 	fmt.Printf("Файл с аккаунтами: %s\n", *data)
-	if err := app.Listen(*addr, *data, files); err != nil {
+	if err := app.Listen(*addr, store, files, cfg, app.LiveMail{Config: cfg, LogPath: app.LogPathNear(*data)}); err != nil {
 		fmt.Fprintf(os.Stderr, "Не получилось открыть %s. Закрой другое окно тренировки.\n", *addr)
 		os.Exit(1)
 	}

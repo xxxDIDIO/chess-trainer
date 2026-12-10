@@ -30,26 +30,31 @@ type Server struct {
 	store   *Store
 	files   fs.FS
 	limiter *limiter
+	mail    Mailer
+	cfg     Config
 }
 
 func New(store *Store, files fs.FS) http.Handler {
-	s := &Server{store: store, files: files, limiter: newLimiter(40, 10*time.Minute)}
+	return NewConfigured(store, files, LiveMail{}, Config{DevMail: true})
+}
+
+func NewConfigured(store *Store, files fs.FS, mail Mailer, cfg Config) http.Handler {
+	if mail == nil {
+		mail = LiveMail{Config: cfg}
+	}
+	s := &Server{store: store, files: files, limiter: newLimiter(40, 10*time.Minute), mail: mail, cfg: cfg}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/", s.api)
 	mux.HandleFunc("/", s.pages)
 	return mux
 }
 
-func Listen(addr, dataPath string, files fs.FS) error {
-	store, err := OpenStore(dataPath)
-	if err != nil {
-		return err
-	}
+func Listen(addr string, store *Store, files fs.FS, cfg Config, mail Mailer) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
-	return http.Serve(ln, New(store, files))
+	return http.Serve(ln, NewConfigured(store, files, mail, cfg))
 }
 
 func (s *Server) api(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +74,40 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.password(w, r)
 	case "/api/state":
 		s.state(w, r)
+	case "/api/verify":
+		s.verify(w, r)
+	case "/api/verify/resend":
+		s.resend(w, r, "verify")
+	case "/api/reset/request":
+		s.resetRequest(w, r)
+	case "/api/reset":
+		s.reset(w, r)
+	case "/api/email/request":
+		s.emailRequest(w, r)
+	case "/api/email/confirm":
+		s.emailConfirm(w, r)
+	case "/api/sessions":
+		s.sessions(w, r)
+	case "/api/logout-all":
+		s.logoutAll(w, r)
+	case "/api/profile":
+		s.profile(w, r)
+	case "/api/account/export":
+		s.exportAccount(w, r)
+	case "/api/account/delete":
+		s.deleteAccount(w, r)
+	case "/api/config":
+		s.publicConfig(w, r)
+	case "/api/auth/google":
+		s.googleStart(w, r)
+	case "/api/auth/google/callback":
+		s.googleCallback(w, r)
+	case "/api/telegram/pin":
+		s.telegramPin(w, r)
+	case "/api/games/chesscom":
+		s.chessGames(w, r)
+	case "/api/games/lichess":
+		s.lichessGames(w, r)
 	default:
 		writeError(w, http.StatusNotFound, "Нет такого адреса")
 	}
@@ -96,6 +135,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, err)
 		return
 	}
+	s.deliver(user.Email, "verify")
 	setSession(w, token)
 	writeJSON(w, http.StatusOK, user)
 }
@@ -117,7 +157,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Некорректные данные")
 		return
 	}
-	user, token, err := s.store.Login(body.Email, body.Password)
+	user, token, err := s.store.Login(body.Email, body.Password, clientIP(r), r.UserAgent())
 	if err != nil {
 		writeAuthError(w, err)
 		return
@@ -189,7 +229,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.store.SaveState(token, body); err != nil {
-			if errors.Is(err, ErrCredentials) {
+			if errors.Is(err, ErrCredentials) || errors.Is(err, ErrUnverified) {
 				writeAuthError(w, err)
 				return
 			}
@@ -326,6 +366,14 @@ func writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "Нужна нормальная почта.")
 	case errors.Is(err, ErrCredentials):
 		writeError(w, http.StatusUnauthorized, "Неверная почта или пароль.")
+	case errors.Is(err, ErrLocked):
+		writeError(w, http.StatusTooManyRequests, "Слишком много попыток. Подожди 15 минут.")
+	case errors.Is(err, ErrUnverified):
+		writeError(w, http.StatusForbidden, "Сначала подтверди почту кодом.")
+	case errors.Is(err, ErrCode):
+		writeError(w, http.StatusBadRequest, "Код не подошёл или устарел.")
+	case errors.Is(err, ErrTooSoon):
+		writeError(w, http.StatusTooManyRequests, "Подожди минуту и запроси код ещё раз.")
 	default:
 		writeError(w, http.StatusInternalServerError, "Не получилось. Попробуй ещё раз.")
 	}

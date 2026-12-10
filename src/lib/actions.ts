@@ -1,7 +1,8 @@
 import type { AppState, ChessComGame, DayLog, ItemId, Puzzle, Targets } from "../types";
 import { dateKeyFromUnix } from "./dates";
 import { isTenMinute } from "./chesscom";
-import { nextPuzzleRating } from "./puzzles";
+import { glickoLite } from "./glicko";
+import { scheduleReview } from "./srs";
 import { emptyDay } from "./storage";
 
 const TRACKED = ["hangingPiece", "fork", "mate", "mateIn1", "mateIn2", "pin", "skewer", "discoveredAttack", "backRankMate", "trappedPiece"];
@@ -27,7 +28,7 @@ export function patchSettings(
   };
 }
 
-export function notePuzzleAttempt(state: AppState, puzzle: Pick<Puzzle, "rating" | "themes">, correct: boolean): AppState {
+export function notePuzzleAttempt(state: AppState, puzzle: Pick<Puzzle, "id" | "rating" | "themes">, correct: boolean, date = "", ms = 0): AppState {
   const themeStats = { ...state.themeStats };
   for (const theme of TRACKED) {
     if (!puzzle.themes.includes(theme)) continue;
@@ -36,12 +37,18 @@ export function notePuzzleAttempt(state: AppState, puzzle: Pick<Puzzle, "rating"
       ? { solved: prev.solved + 1, failed: prev.failed }
       : { solved: prev.solved, failed: prev.failed + 1 };
   }
+  const rated = glickoLite(state.settings.puzzleRating, state.settings.puzzleRd, puzzle.rating, correct);
+  const reviews = date ? scheduleReview(state.reviews, puzzle.id, correct, date) : state.reviews;
+  const attempts = date ? [...state.attempts, { date, ok: correct, ms, rating: rated.rating }].slice(-400) : state.attempts;
   return {
     ...state,
     themeStats,
+    reviews,
+    attempts,
     settings: {
       ...state.settings,
-      puzzleRating: nextPuzzleRating(state.settings.puzzleRating, puzzle.rating, correct),
+      puzzleRating: rated.rating,
+      puzzleRd: rated.rd,
     },
   };
 }

@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import { LESSONS, lessonById, suggestLesson } from "../lib/lessons";
 import { noteLesson } from "../lib/actions";
 import { toast } from "../toast";
+import { Board } from "../components/Board";
 
 export function LessonsPage() {
   const { state, today } = useApp();
@@ -59,6 +60,11 @@ export function LessonPage() {
           {section.body.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
+          {section.exampleFen && (
+            <div className="lesson-board">
+              <Board fen={section.exampleFen} orientation="white" interactive={false} />
+            </div>
+          )}
           {section.steps && (
             <ol>
               {section.steps.map((step) => (

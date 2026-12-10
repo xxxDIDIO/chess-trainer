@@ -98,6 +98,13 @@ export function TodayPage() {
             {`Сделано ${doneCount} из ${items.length}.`}
             {selected === today && doneCount === items.length ? " План на сегодня закрыт. Можно просто поиграть ещё партию." : ""}
           </p>
+          {selected === today && state.days[addDays(today, -1)] && !isComplete(state.days[addDays(today, -1)], state.settings.targets, streakLesson.lesson) && (
+            <p className="quiet">Вчерашний день не закрыт. Стрелкой назад можно доделать его сейчас.</p>
+          )}
+          <p className="quiet">Задачи сегодня: {Math.min(state.days[today]?.puzzles.length ?? 0, state.settings.dailyGoal)} из {state.settings.dailyGoal}</p>
+          <div className="bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, ((state.days[today]?.puzzles.length ?? 0) / state.settings.dailyGoal) * 100)}%` }} />
+          </div>
           {liveRating != null && <p className="rating-chip">Рапид {liveRating}</p>}
         </div>
         <div className="hero-side">

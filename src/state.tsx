@@ -13,6 +13,7 @@ type Store = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<{ user: AccountUser; active: boolean }>;
   signOut: () => Promise<void>;
+  patchUser: (user: AccountUser) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -34,7 +35,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           const remote = await pullAccountState();
           const merged = adoptRemote(loadState(), remote);
           if (!alive) return;
-          canSync.current = true;
+          canSync.current = session.verified === true;
           setUser(session);
           setState(merged);
         } catch {
@@ -84,16 +85,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const doSignIn = useCallback(async (email: string, password: string) => {
     const session = await signIn(email, password);
+    canSync.current = session.verified === true;
+    if (!session.verified) {
+      setUser(session);
+      return;
+    }
     const remote = await pullAccountState();
     const merged = adoptRemote(loadState(), remote);
-    canSync.current = true;
     setUser(session);
     setState(merged);
   }, []);
 
   const doSignUp = useCallback(async (email: string, password: string) => {
     const result = await signUp(email, password);
-    if (!result.active) return result;
+    if (!result.active || result.user.verified !== true) {
+      setUser(result.user);
+      return result;
+    }
     const remote = await pullAccountState();
     const merged = adoptRemote(loadState(), remote);
     canSync.current = true;
@@ -102,6 +110,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const patchUser = useCallback((next: AccountUser) => setUser(next), []);
+
   const doSignOut = useCallback(async () => {
     canSync.current = false;
     await signOut();
@@ -109,8 +119,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ state, today, user, update, replace, signIn: doSignIn, signUp: doSignUp, signOut: doSignOut }),
-    [state, today, user, update, replace, doSignIn, doSignUp, doSignOut],
+    () => ({ state, today, user, update, replace, signIn: doSignIn, signUp: doSignUp, signOut: doSignOut, patchUser }),
+    [state, today, user, update, replace, doSignIn, doSignUp, doSignOut, patchUser],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

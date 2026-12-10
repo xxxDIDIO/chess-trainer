@@ -45,6 +45,8 @@ export function defaultSettings(): Settings {
     sound: true,
     volume: 0.8,
     premove: true,
+    dailyGoal: 15,
+    puzzleRd: 180,
   };
 }
 
@@ -57,6 +59,10 @@ export function defaultState(): AppState {
     rushHistory: [],
     ratings: [],
     seenPuzzles: [],
+    attempts: [],
+    reviews: [],
+    focusReport: null,
+    course: { practiced: [] },
   };
 }
 
@@ -122,6 +128,8 @@ export function normalizeState(raw: unknown): AppState {
       sound: settings.sound !== false,
       volume: Math.max(0, Math.min(1, numberOr(settings.volume, 0.8))),
       premove: settings.premove !== false,
+      dailyGoal: Math.max(5, Math.min(100, Math.round(numberOr(settings.dailyGoal, 15)))),
+      puzzleRd: Math.max(60, Math.min(350, Math.round(numberOr(settings.puzzleRd, 180)))),
     },
     days,
     themeStats: data.themeStats && typeof data.themeStats === "object" ? data.themeStats : {},
@@ -131,6 +139,16 @@ export function normalizeState(raw: unknown): AppState {
       ? data.ratings.filter((item) => item && typeof item.rating === "number" && typeof item.date === "string")
       : [],
     seenPuzzles: stringList(data.seenPuzzles).slice(-300),
+    attempts: Array.isArray(data.attempts)
+      ? data.attempts.filter((item) => item && typeof item.date === "string" && typeof item.ok === "boolean").slice(-400)
+      : [],
+    reviews: Array.isArray(data.reviews)
+      ? data.reviews.filter((item) => item && typeof item.id === "string" && typeof item.due === "string")
+      : [],
+    focusReport: data.focusReport && typeof data.focusReport === "object" && Array.isArray(data.focusReport.themes) ? data.focusReport : null,
+    course: {
+      practiced: Array.isArray(data.course?.practiced) ? data.course.practiced.filter((id) => typeof id === "string") : [],
+    },
   };
 }
 

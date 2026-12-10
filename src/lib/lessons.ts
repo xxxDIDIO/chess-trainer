@@ -9,7 +9,7 @@ export type Lesson = {
   minutes: number;
   theme: string | null;
   summary: string;
-  sections: { heading: string; body: string[]; steps?: string[] }[];
+  sections: { heading: string; body: string[]; steps?: string[]; exampleFen?: string }[];
 };
 
 export const LESSONS: Lesson[] = [
@@ -26,6 +26,7 @@ export const LESSONS: Lesson[] = [
           "Фигура висит, если на неё напали, а защитника нет или он дешевле самой фигуры.",
           "Конь на c6 без пешки и без другой фигуры рядом — уже подарок. Ферзь, который смотрит на твою ладью сквозь пустую линию, тоже.",
         ],
+        exampleFen: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
       },
       {
         heading: "Пять секунд перед ходом",

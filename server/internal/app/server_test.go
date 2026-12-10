@@ -13,7 +13,7 @@ import (
 	"testing/fstest"
 )
 
-func testServer(t *testing.T) (*httptest.Server, string) {
+func testServer(t *testing.T) (*httptest.Server, string, *BoxMail) {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "egor-chess-data.json")
@@ -26,7 +26,8 @@ func testServer(t *testing.T) (*httptest.Server, string) {
 		"stockfish/engine.wasm": {Data: []byte("wasm-bytes")},
 		"assets/app.js":         {Data: []byte("console.log(1)")},
 	}
-	return httptest.NewServer(New(store, files)), path
+	mail := &BoxMail{}
+	return httptest.NewServer(NewConfigured(store, files, mail, Config{})), path, mail
 }
 
 func withCookies(t *testing.T) *http.Client {
@@ -48,7 +49,7 @@ func post(t *testing.T, client *http.Client, url, body string) *http.Response {
 }
 
 func TestAccountsProgressAndPages(t *testing.T) {
-	srv, dataPath := testServer(t)
+	srv, dataPath, mail := testServer(t)
 	defer srv.Close()
 	client := withCookies(t)
 
@@ -58,8 +59,19 @@ func TestAccountsProgressAndPages(t *testing.T) {
 	}
 	var user PublicUser
 	decode(t, created, &user)
-	if user.Email != "egor@example.com" || user.ID == "" {
+	if user.Email != "egor@example.com" || user.ID == "" || user.Verified {
 		t.Fatalf("user %+v", user)
+	}
+	if mail.Last == "" {
+		t.Fatal("verification code was not issued")
+	}
+	blocked := put(t, client, srv.URL+"/api/state", `{"settings":{"username":"x"}}`)
+	if blocked.StatusCode != http.StatusForbidden {
+		t.Fatalf("unverified save %d", blocked.StatusCode)
+	}
+	confirmed := post(t, client, srv.URL+"/api/verify", `{"code":"`+mail.Last+`"}`)
+	if confirmed.StatusCode != http.StatusOK {
+		t.Fatalf("verify %d %s", confirmed.StatusCode, mustText(confirmed))
 	}
 
 	me, err := client.Get(srv.URL + "/api/me")

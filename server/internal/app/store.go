@@ -15,16 +15,25 @@ import (
 
 const sessionTTL = 30 * 24 * time.Hour
 
+const lockFor = 15 * time.Minute
+
 var (
 	ErrExists      = errors.New("exists")
 	ErrCredentials = errors.New("credentials")
 	ErrShort       = errors.New("short")
 	ErrEmail       = errors.New("email")
+	ErrLocked      = errors.New("locked")
+	ErrUnverified  = errors.New("unverified")
+	ErrCode        = errors.New("code")
+	ErrTooSoon     = errors.New("soon")
 )
 
 type PublicUser struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
+	ID       string `json:"id"`
+	Email    string `json:"email"`
+	Nickname string `json:"nickname,omitempty"`
+	Avatar   string `json:"avatar,omitempty"`
+	Verified bool   `json:"verified"`
 }
 
 type Store struct {
@@ -34,20 +43,64 @@ type Store struct {
 }
 
 type database struct {
+	Version  int             `json:"version"`
 	Users    []userRecord    `json:"users"`
 	Sessions []sessionRecord `json:"sessions"`
+	Codes    []codeRecord    `json:"codes,omitempty"`
+	IPFails  []ipFail        `json:"ipFails,omitempty"`
+	Chats    []chatLink      `json:"chats,omitempty"`
+	LinkPins []linkPin       `json:"linkPins,omitempty"`
 }
 
 type userRecord struct {
 	ID           string          `json:"id"`
 	Email        string          `json:"email"`
 	PasswordHash string          `json:"passwordHash"`
+	Verified     bool            `json:"verified"`
+	Nickname     string          `json:"nickname,omitempty"`
+	Avatar       string          `json:"avatar,omitempty"`
+	GoogleSub    string          `json:"googleSub,omitempty"`
+	FailCount    int             `json:"failCount,omitempty"`
+	LockedUntil  time.Time       `json:"lockedUntil,omitempty"`
+	RemindedOn   string          `json:"remindedOn,omitempty"`
 	State        json.RawMessage `json:"state,omitempty"`
 }
 
 type sessionRecord struct {
+	ID      string    `json:"id"`
 	Token   string    `json:"token"`
 	UserID  string    `json:"userId"`
+	Expires time.Time `json:"expires"`
+	Created time.Time `json:"created"`
+	IP      string    `json:"ip,omitempty"`
+	Device  string    `json:"device,omitempty"`
+}
+
+type codeRecord struct {
+	Email    string    `json:"email"`
+	UserID   string    `json:"userId,omitempty"`
+	Purpose  string    `json:"purpose"`
+	CodeHash string    `json:"codeHash"`
+	NewEmail string    `json:"newEmail,omitempty"`
+	Expires  time.Time `json:"expires"`
+	Attempts int       `json:"attempts"`
+	SentAt   time.Time `json:"sentAt"`
+}
+
+type ipFail struct {
+	IP          string    `json:"ip"`
+	Fails       int       `json:"fails"`
+	LockedUntil time.Time `json:"lockedUntil"`
+}
+
+type chatLink struct {
+	UserID string `json:"userId"`
+	ChatID int64  `json:"chatId"`
+}
+
+type linkPin struct {
+	UserID  string    `json:"userId"`
+	Code    string    `json:"code"`
 	Expires time.Time `json:"expires"`
 }
 
@@ -65,6 +118,15 @@ func OpenStore(path string) (*Store, error) {
 	}
 	if err := json.Unmarshal(raw, &store.db); err != nil {
 		return nil, err
+	}
+	if store.db.Version < 2 {
+		for i := range store.db.Users {
+			store.db.Users[i].Verified = true
+		}
+		store.db.Version = 2
+		if err := store.save(); err != nil {
+			return nil, err
+		}
 	}
 	return store, nil
 }
@@ -88,28 +150,46 @@ func (s *Store) Signup(email, password string) (PublicUser, string, error) {
 	if err != nil {
 		return PublicUser{}, "", err
 	}
-	user := userRecord{ID: newID(), Email: email, PasswordHash: string(hash)}
+	if s.db.Version < 2 {
+		s.db.Version = 2
+	}
+	user := userRecord{ID: newID(), Email: email, PasswordHash: string(hash), Verified: false}
 	s.db.Users = append(s.db.Users, user)
-	token := s.addSession(user.ID)
+	token := s.addSession(user.ID, "", "")
 	if err := s.save(); err != nil {
 		return PublicUser{}, "", err
 	}
-	return PublicUser{ID: user.ID, Email: user.Email}, token, nil
+	return pub(&user), token, nil
 }
 
-func (s *Store) Login(email, password string) (PublicUser, string, error) {
+func (s *Store) Login(email, password, ip, device string) (PublicUser, string, error) {
 	email = normalizeEmail(email)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
+	if rec := s.ipRec(ip); rec != nil && rec.LockedUntil.After(now) {
+		return PublicUser{}, "", ErrLocked
+	}
 	user := s.byEmail(email)
-	if user == nil || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+	if user != nil && user.LockedUntil.After(now) {
+		return PublicUser{}, "", ErrLocked
+	}
+	if user == nil || user.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+		s.noteFail(user, ip, now)
+		_ = s.save()
 		return PublicUser{}, "", ErrCredentials
 	}
-	token := s.addSession(user.ID)
+	user.FailCount = 0
+	user.LockedUntil = time.Time{}
+	if rec := s.ipRec(ip); rec != nil {
+		rec.Fails = 0
+		rec.LockedUntil = time.Time{}
+	}
+	token := s.addSession(user.ID, ip, device)
 	if err := s.save(); err != nil {
 		return PublicUser{}, "", err
 	}
-	return PublicUser{ID: user.ID, Email: user.Email}, token, nil
+	return pub(user), token, nil
 }
 
 func (s *Store) Logout(token string) error {
@@ -137,7 +217,7 @@ func (s *Store) User(token string) (PublicUser, bool) {
 	if user == nil {
 		return PublicUser{}, false
 	}
-	return PublicUser{ID: user.ID, Email: user.Email}, true
+	return pub(user), true
 }
 
 func (s *Store) ChangePassword(token, password string) error {
@@ -169,6 +249,9 @@ func (s *Store) State(token string) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !user.Verified {
+		return nil, ErrUnverified
+	}
 	if len(user.State) == 0 {
 		return json.RawMessage("null"), nil
 	}
@@ -189,6 +272,9 @@ func (s *Store) SaveState(token string, body []byte) error {
 	if err != nil {
 		return err
 	}
+	if !user.Verified {
+		return ErrUnverified
+	}
 	user.State = cleaned
 	return s.save()
 }
@@ -206,14 +292,57 @@ func (s *Store) userFromToken(token string) (*userRecord, error) {
 	return user, nil
 }
 
-func (s *Store) addSession(userID string) string {
+func (s *Store) addSession(userID, ip, device string) string {
 	token := newID()
+	if len(device) > 80 {
+		device = device[:80]
+	}
 	s.db.Sessions = append(s.db.Sessions, sessionRecord{
+		ID:      newID(),
 		Token:   token,
 		UserID:  userID,
 		Expires: time.Now().Add(sessionTTL),
+		Created: time.Now(),
+		IP:      ip,
+		Device:  device,
 	})
 	return token
+}
+
+func (s *Store) noteFail(user *userRecord, ip string, now time.Time) {
+	if user != nil {
+		user.FailCount++
+		if user.FailCount >= 5 {
+			user.FailCount = 0
+			user.LockedUntil = now.Add(lockFor)
+		}
+	}
+	if ip == "" {
+		return
+	}
+	rec := s.ipRec(ip)
+	if rec == nil {
+		s.db.IPFails = append(s.db.IPFails, ipFail{IP: ip})
+		rec = &s.db.IPFails[len(s.db.IPFails)-1]
+	}
+	rec.Fails++
+	if rec.Fails >= 8 {
+		rec.Fails = 0
+		rec.LockedUntil = now.Add(lockFor)
+	}
+}
+
+func (s *Store) ipRec(ip string) *ipFail {
+	for i := range s.db.IPFails {
+		if s.db.IPFails[i].IP == ip {
+			return &s.db.IPFails[i]
+		}
+	}
+	return nil
+}
+
+func pub(user *userRecord) PublicUser {
+	return PublicUser{ID: user.ID, Email: user.Email, Nickname: user.Nickname, Avatar: user.Avatar, Verified: user.Verified}
 }
 
 func (s *Store) dropExpired() {

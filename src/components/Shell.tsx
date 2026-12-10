@@ -21,6 +21,11 @@ const MORE = [
   { to: "/lessons", label: "Уроки" },
   { to: "/rating", label: "Рейтинг" },
   { to: "/settings", label: "Настройки" },
+  { to: "/course", label: "Итальянская" },
+  { to: "/focus", label: "Слабые места" },
+  { to: "/endgame", label: "Окончания" },
+  { to: "/vision", label: "Зрение" },
+  { to: "/progress", label: "Прогресс" },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
