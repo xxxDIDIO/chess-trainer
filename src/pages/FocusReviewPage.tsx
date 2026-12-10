@@ -6,6 +6,7 @@ import { Board } from "../components/Board";
 import { explainMove } from "../lib/deepfocus";
 import { MARK_LABEL } from "../lib/analysis";
 import { applyMove, sanToRu } from "../lib/notation";
+import { ExplainCard } from "../components/ExplainCard";
 
 export function FocusReviewPage() {
   const { state } = useApp();
@@ -52,7 +53,7 @@ export function FocusReviewPage() {
             </li>
           ))}
         </ul>
-        {marked && <p>{explainMove(marked.tags, sanOf(marked.fen, marked.best))}</p>}
+        {marked && <ExplainCard kind="mistake" title="Почему этот ход" text={explainMove(marked.tags, sanOf(marked.fen, marked.best))} moves={[sanOf(marked.fen, marked.best)]} />}
       </aside>
     </main>
   );

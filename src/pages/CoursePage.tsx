@@ -8,8 +8,11 @@ import { courseById } from "../openings/catalog";
 import type { CourseLine, CourseMove } from "../openings/italian";
 import { sanToRu } from "../lib/notation";
 import { celebrationFor, isDue, LINE_LABEL, lineView, markClean, markStudied, openingScore, readLine, writeLine } from "../lib/courseprogress";
+import { kindFromText } from "../lib/explore";
+import { ExplainCard } from "../components/ExplainCard";
+import { OpeningExplore } from "./OpeningExplore";
 
-type Mode = "learn" | "practice" | "odd";
+type Mode = "learn" | "practice" | "odd" | "explore";
 
 export function CoursePage() {
   const { courseId = "italian" } = useParams();
@@ -108,6 +111,45 @@ export function CoursePage() {
 
   const oppName = course.color === "b" ? "Ответ белых." : "Ответ чёрных.";
   const list = mode === "odd" ? course.deviations : course.lines;
+  const menu = (
+    <>
+      <p className="eyebrow"><Link to="/openings">Дебюты</Link></p>
+      <h1>{score.done ? "✓ " : ""}{course.title}</h1>
+      <p className="quiet">{score.percent}% · закреплено {score.firm} из {course.lines.length}</p>
+      <div className="segmented">
+        <button type="button" className={mode === "learn" ? "active" : ""} onClick={() => restart(line.id, "learn")}>Объяснение</button>
+        <button type="button" className={mode === "practice" ? "active" : ""} onClick={() => restart(line.id, "practice")}>По памяти</button>
+        <button type="button" className={mode === "odd" ? "active" : ""} onClick={() => restart("", "odd")}>Нестандартные</button>
+        <button type="button" className={mode === "explore" ? "active" : ""} onClick={() => restart(course.lines.some((item) => item.id === line.id) ? line.id : course.lines[0].id, "explore")}>Ход соперника</button>
+      </div>
+      {mode === "odd" ? (
+        <>
+          <h2>Что делать, если соперник сыграл…</h2>
+          <p className="quiet">Освоено {devScore.firm} из {course.deviations.length}. Стрелка — после ошибки или по кнопке.</p>
+          <button type="button" className="btn secondary" onClick={() => restart("", "odd")}>Другой ответ</button>
+        </>
+      ) : null}
+      <ul className="plain-list">
+        {list.map((item) => {
+          const record = readLine(state.course, course.id, item.id);
+          const view = lineView(record);
+          const due = isDue(record, today);
+          return (
+            <li key={item.id}>
+              <button type="button" onClick={() => restart(item.id, mode === "explore" && !course.lines.some((row) => row.id === item.id) ? "odd" : mode)}>
+                {(view === "firm" || view === "mastered") ? "✓ " : ""}{item.title}
+              </button>
+              <span className="quiet">{LINE_LABEL[view]}{due ? " · повторить" : ""}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+
+  if (mode === "explore") {
+    return <OpeningExplore course={course} line={line} menu={menu} />;
+  }
 
   return (
     <main className="board-layout">
@@ -121,39 +163,10 @@ export function CoursePage() {
         />
       </div>
       <aside className="board-side">
-        <p className="eyebrow"><Link to="/openings">Дебюты</Link></p>
-        <h1>{score.done ? "✓ " : ""}{course.title}</h1>
-        <p className="quiet">{score.percent}% · закреплено {score.firm} из {course.lines.length}</p>
-        <div className="segmented">
-          <button type="button" className={mode === "learn" ? "active" : ""} onClick={() => restart(line.id, "learn")}>Объяснение</button>
-          <button type="button" className={mode === "practice" ? "active" : ""} onClick={() => restart(line.id, "practice")}>По памяти</button>
-          <button type="button" className={mode === "odd" ? "active" : ""} onClick={() => restart("", "odd")}>Нестандартные</button>
-        </div>
-        {mode === "odd" ? (
-          <>
-            <h2>Что делать, если соперник сыграл…</h2>
-            <p className="quiet">Освоено {devScore.firm} из {course.deviations.length}. Стрелка — после ошибки или по кнопке.</p>
-            <button type="button" className="btn secondary" onClick={() => restart("", "odd")}>Другой ответ</button>
-          </>
-        ) : null}
-        <ul className="plain-list">
-          {list.map((item) => {
-            const record = readLine(state.course, course.id, item.id);
-            const view = lineView(record);
-            const due = isDue(record, today);
-            return (
-              <li key={item.id}>
-                <button type="button" onClick={() => restart(item.id, mode)}>
-                  {(view === "firm" || view === "mastered") ? "✓ " : ""}{item.title}
-                </button>
-                <span className="quiet">{LINE_LABEL[view]}{due ? " · повторить" : ""}</span>
-              </li>
-            );
-          })}
-        </ul>
+        {menu}
         <h2>{line.title}</h2>
-        <p>{line.blurb}</p>
-        {move ? <p className="lede">{move.actor === "you" ? "Твой ход." : oppName} {move.say}</p> : <p className="lede">Линия пройдена. {(mode === "practice" || mode === "odd") && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
+        <ExplainCard kind={kindFromText(line.blurb)} title={line.title} text={line.blurb} />
+        {move?.say ? <ExplainCard kind={move.actor === "you" ? "plan" : "idea"} title={move.actor === "you" ? "Твой ход" : oppName} text={move.say} moves={[move.san]} /> : move ? <p className="lede">{move.actor === "you" ? "Твой ход." : oppName}</p> : <p className="lede">Линия пройдена. {(mode === "practice" || mode === "odd") && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
         {wrong && <p className="quiet warn">{wrong}</p>}
         {mode !== "learn" && move?.actor === "you" && (
           <button type="button" className="btn secondary" onClick={() => setHint(true)}>Подсказка</button>

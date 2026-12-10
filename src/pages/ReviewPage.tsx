@@ -11,6 +11,7 @@ import { Board } from "../components/Board";
 import { EvalBar } from "../components/EvalBar";
 import type { ChessComGame } from "../types";
 import { toast } from "../toast";
+import { ExplainCard } from "../components/ExplainCard";
 
 export function ReviewPage() {
   const { uuid = "" } = useParams();
@@ -169,7 +170,12 @@ export function ReviewPage() {
           {chessComAcc != null && <p className="quiet">chess.com указал {Math.round(chessComAcc)}%</p>}
           <p className="quiet">Разбор {progress} из {replay.fens.length}{info ? ` · сейчас ${formatEval(info.cp, info.mate)}` : ""}</p>
           {mark && bestSan && mark !== "best" && mark !== "good" && (
-            <p className="banner">Лучше было {sanToRu(bestSan)}.</p>
+            <ExplainCard
+              kind={mark === "blunder" ? "mistake" : mark === "mistake" ? "threat" : "idea"}
+              title="Почему не этот ход"
+              text={`Лучше было ${sanToRu(bestSan)}. ${mark === "blunder" ? "Этот ход теряет много." : "Можно было сыграть точнее и не отдавать позицию."}`}
+              moves={[bestSan]}
+            />
           )}
           {error && <p className="banner bad">{error}</p>}
           <div className="action-row">

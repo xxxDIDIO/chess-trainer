@@ -679,6 +679,34 @@ iframe#nl-badge-frame { z-index: 3 !important; pointer-events: none; }
 .bar-col span { width: 100%; background: var(--green); border-radius: 6px 6px 0 0; }
 .lesson-board { width: min(100%, 420px); }
 .avatar { width: 72px; height: 72px; object-fit: cover; border-radius: 16px; }
+.explain-stack { display: grid; gap: 10px; margin: 12px 0; }
+.explain-card {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left-width: 5px;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+.explain-card h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.explain-card p { margin: 0; }
+.explain-kicker { color: var(--muted); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; }
+.explain-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; color: #1c1916; }
+.explain-card.idea { border-left-color: #2563eb; }
+.explain-card.idea .explain-icon { background: #93c5fd; }
+.explain-card.threat { border-left-color: #d97706; }
+.explain-card.threat .explain-icon { background: #fcd34d; }
+.explain-card.mistake { border-left-color: #dc2626; }
+.explain-card.mistake .explain-icon { background: #fca5a5; }
+.explain-card.plan { border-left-color: #16a34a; }
+.explain-card.plan .explain-icon { background: #86efac; }
+.explain-card .move { background: var(--control, rgba(127, 127, 127, 0.18)); color: var(--ink); border-radius: 6px; padding: 0 4px; }
 .celebrate-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); }
 .celebrate-card { position: relative; z-index: 2; background: var(--surface); color: var(--ink); padding: 22px; border-radius: 16px; max-width: 320px; text-align: center; }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }

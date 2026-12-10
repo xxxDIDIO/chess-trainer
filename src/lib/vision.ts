@@ -50,3 +50,16 @@ export function boardFiles(side: "w" | "b"): string[] {
 export function boardRanks(side: "w" | "b"): number[] {
   return side === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
 }
+
+export const VISION_ABOUT = {
+  name: {
+    kind: "idea" as const,
+    title: "Имена клеток",
+    text: "Клетка называется буквой вертикали и номером горизонтали. У белых a1 слева внизу, h8 справа вверху. Найди клетку из задания по этим подписям.",
+  },
+  knight: {
+    kind: "plan" as const,
+    title: "Ход конём",
+    text: "Конь ходит буквой Г: две клетки прямо и одна вбок. Он перепрыгивает через фигуры. Отметь все такие клетки, которые ещё на доске.",
+  },
+};

@@ -4,6 +4,7 @@ import type { Puzzle } from "../types";
 import { playUci, solverColor, uciOf } from "../lib/notation";
 import { THEME_LABELS } from "../lib/puzzles";
 import { whyBest } from "../lib/explain";
+import { ExplainCard } from "./ExplainCard";
 import { freshSession, rightMove, showSolution, wrongMove, type PuzzleSession } from "../lib/puzzleflow";
 import { Board } from "./Board";
 import { playSound } from "../lib/sounds";
@@ -215,7 +216,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
             </button>
           )}
         </div>
-        {phase === "solved" && <p className="quiet">{whyBest(puzzle.themes)}</p>}
+        {phase === "solved" && <ExplainCard kind="idea" title="Почему этот ход" text={whyBest(puzzle.themes)} />}
         <p className="meta-line">
           Задача {puzzle.rating}
           {themeLine ? ` · ${themeLine}` : ""}

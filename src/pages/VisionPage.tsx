@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { boardFiles, boardRanks, boardSquares, knightAttacks, randomSquare } from "../lib/vision";
+import { boardFiles, boardRanks, boardSquares, knightAttacks, randomSquare, VISION_ABOUT } from "../lib/vision";
+import { ExplainCard } from "../components/ExplainCard";
 
 export function VisionPage() {
   const [mode, setMode] = useState<"name" | "knight">("name");
@@ -42,6 +43,7 @@ export function VisionPage() {
         <button type="button" className={side === "w" ? "active" : ""} onClick={() => setSide("w")}>Белые</button>
         <button type="button" className={side === "b" ? "active" : ""} onClick={() => setSide("b")}>Чёрные</button>
       </div>
+      <ExplainCard kind={VISION_ABOUT[mode].kind} title={VISION_ABOUT[mode].title} text={VISION_ABOUT[mode].text} moves={[target]} />
       <p className="lede">{mode === "name" ? `Где клетка ${target}?` : `Конь на ${target}. Отметь все его удары.`}</p>
       <div className="vision-frame">
         <div className="vision-ranks" aria-hidden="true">

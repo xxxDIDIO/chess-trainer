@@ -8,6 +8,7 @@ import { scheduleReview } from "../lib/srs";
 import { dateKey } from "../lib/dates";
 import { patchSettings } from "../lib/actions";
 import type { FocusGame } from "../types";
+import { ExplainCard } from "../components/ExplainCard";
 
 export function FocusPage() {
   const { state, today, update } = useApp();
@@ -85,9 +86,8 @@ export function FocusPage() {
             <p>Средняя точность {report.accuracy}% за {report.games} партий.</p>
             {report.top.map((item) => (
               <article key={item.key}>
-                <h3>{item.title} · {item.count}</h3>
-                <p>{item.meaning}</p>
-                <p className="quiet">{item.fix} {item.delta}</p>
+                <ExplainCard kind="mistake" title={`${item.title} · ${item.count}`} text={item.meaning} />
+                <ExplainCard kind="plan" title="Как исправить" text={`${item.fix} ${item.delta}`.trim()} />
                 <Link to={item.href}>Тренировать</Link>
               </article>
             ))}

@@ -4,6 +4,7 @@ import { Board } from "../components/Board";
 import { ENDGAME_GROUPS, ENDGAME_LEVELS, ENDGAMES, type EndgameDrill, type EndgameGroup, type EndgameLevel } from "../lib/endgame";
 import { getEngine } from "../lib/engine";
 import { playUci } from "../lib/notation";
+import { ExplainCard } from "../components/ExplainCard";
 
 export function EndgamePage() {
   const [group, setGroup] = useState<"all" | EndgameGroup>("all");
@@ -91,7 +92,7 @@ export function EndgamePage() {
             <button key={item.id} type="button" className={item.id === drill.id ? "active" : ""} onClick={() => choose(item)}>{item.title}</button>
           ))}
         </div>
-        <p>{note}</p>
+        <ExplainCard kind={drill.level === "hard" ? "plan" : "idea"} title={drill.title} text={note} />
         <button type="button" className="btn ghost" onClick={() => choose(drill)}>Сначала</button>
         <p className="quiet">Компьютер отвечает коротким поиском. Ты играешь белыми.</p>
       </aside>
