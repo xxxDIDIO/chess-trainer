@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+
+      - name: Version
+        id: ver
+        run: echo "version=$(date -u +%Y.%-m.%-d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Install and build the site
+        run: |
+          npm ci
+          npm run build
+          rm -rf server/dist
+          mkdir -p server/dist
+          cp -a dist/. server/dist/
+
+      - name: Build Windows and Linux programs
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X egor-chess/server/internal/app.Version=$V" -o chess-trainer.exe ./server
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X egor-chess/server/internal/app.Version=$V" -o chess-trainer-linux ./server
+
+      - name: Zip and checksums
+        run: |
+          python3 packaging/make_release.py "${{ steps.ver.outputs.version }}"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          gh release create "v$V" \
+            --title "$V" \
+            --notes "Сборка $V для Windows и Linux." \
+            chess-trainer-windows.zip \
+            chess-trainer.exe \
+            chess-trainer-linux \
+            version.json

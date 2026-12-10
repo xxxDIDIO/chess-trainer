@@ -98,6 +98,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.deleteAccount(w, r)
 	case "/api/config":
 		s.publicConfig(w, r)
+	case "/api/version":
+		s.version(w, r)
 	case "/api/auth/google":
 		s.googleStart(w, r)
 	case "/api/auth/google/callback":

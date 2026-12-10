@@ -23,6 +23,7 @@ type Config struct {
 	GoogleClientSecret string `json:"googleClientSecret"`
 	PublicURL          string `json:"publicUrl"`
 	TelegramBotToken   string `json:"telegramBotToken"`
+	AutoUpdate         *bool  `json:"autoUpdate"`
 	DevMail            bool   `json:"-"`
 }
 

@@ -14,6 +14,7 @@ import {
   saveProfile,
   telegramPin,
 } from "../lib/account";
+import { loadVersion } from "../lib/version";
 
 const PRESETS = [
   ["preset:king", "Король"],
@@ -34,10 +35,12 @@ export function ProfilePage() {
   const [pin, setPin] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [appVersion, setAppVersion] = useState("");
 
   useEffect(() => {
     void loadSessions().then(setSessions);
     void loadConfig().then((config) => setTelegram(config.telegram));
+    void loadVersion().then((info) => setAppVersion(info?.version ?? ""));
   }, []);
 
   if (!user) return <Navigate to="/login" replace />;
@@ -57,6 +60,7 @@ export function ProfilePage() {
       <section className="panel form">
         <h1>Профиль</h1>
         <p className="quiet">{user.email}{user.verified ? "" : " · почта ещё не подтверждена"}</p>
+        {appVersion && <p className="quiet">Версия программы: {appVersion}</p>}
         <label>
           Имя на сайте
           <input value={nickname} onChange={(event) => setNickname(event.target.value)} />

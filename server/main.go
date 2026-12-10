@@ -31,6 +31,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "В программе нет страниц сайта.")
 		os.Exit(1)
 	}
+	app.AnnounceAppliedUpdate(filepath.Dir(exe))
+	fmt.Printf("Версия %s\n", app.Version)
 	cfg := app.LoadConfig(app.ConfigPathNear(*data))
 	if cfg.DevMail {
 		fmt.Println("Почта не настроена. Коды подтверждения пишутся в это окно и в файл codes.log рядом с программой.")
@@ -48,6 +50,7 @@ func main() {
 		os.Exit(1)
 	}
 	app.StartTelegram(cfg.TelegramBotToken, store)
+	app.WatchUpdates(cfg, *data, exe)
 	fmt.Printf("Тренировка открыта: http://%s\n", *addr)
 	fmt.Printf("Файл с аккаунтами: %s\n", *data)
 	if err := app.Listen(*addr, store, files, cfg, app.LiveMail{Config: cfg, LogPath: app.LogPathNear(*data)}); err != nil {

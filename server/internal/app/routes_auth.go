@@ -233,6 +233,19 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func (s *Server) version(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Метод не поддерживается")
+		return
+	}
+	ready, next := CurrentUpdate()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":       Version,
+		"updateReady":   ready,
+		"updateVersion": next,
+	})
+}
+
 func (s *Server) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{
 		"google":   s.cfg.GoogleOn(),

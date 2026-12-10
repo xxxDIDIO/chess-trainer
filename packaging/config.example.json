@@ -8,5 +8,6 @@
   "googleClientId": "",
   "googleClientSecret": "",
   "publicUrl": "",
-  "telegramBotToken": ""
+  "telegramBotToken": "",
+  "autoUpdate": true
 }

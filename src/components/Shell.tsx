@@ -8,6 +8,7 @@ import { plural } from "../lib/dates";
 import { subscribeToast } from "../toast";
 import { soundPrefs } from "../lib/sounds";
 import { Icon } from "./Icons";
+import { loadVersion } from "../lib/version";
 
 const MAIN = [
   { to: "/", label: "Сегодня", icon: "home" as const, end: true },
@@ -34,6 +35,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
   const [job, setJob] = useState<FocusProgress>({ running: false, done: 0, total: 0, label: "" });
+  const [appVersion, setAppVersion] = useState("");
+  const [updateReady, setUpdateReady] = useState(false);
   const moreLinks = [...MORE, user ? { to: "/profile", label: "Профиль" } : { to: "/login", label: "Войти" }];
   const lesson = suggestLesson(state, today);
   const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
@@ -42,6 +45,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
   soundPrefs.volume = state.settings.volume;
 
   useEffect(() => subscribeFocus(setJob), []);
+
+  useEffect(() => {
+    let stop = false;
+    const pull = () => {
+      void loadVersion().then((info) => {
+        if (stop || !info) return;
+        setAppVersion(info.version);
+        setUpdateReady(info.updateReady);
+      });
+    };
+    pull();
+    const timer = window.setInterval(pull, 15000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.settings.appearance;
@@ -108,13 +128,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <p className="side-streak">Серия · {streakText}</p>
+        {appVersion && <p className="side-version">Версия {appVersion}</p>}
       </aside>
       <div className="workspace">
         <header className="mobile-bar">
           <img src="/favicon.svg" alt="" width="32" height="32" />
           <strong>Тренировка</strong>
           <span className="pill">{streakText}</span>
+          {appVersion && <span className="app-version">Версия {appVersion}</span>}
         </header>
+        {updateReady && <div className="update-banner" role="status">Доступно обновление — перезапусти программу</div>}
         {job.running && (
           <div className="job-bar" role="status">
             <span style={{ width: `${job.total ? Math.round((job.done / job.total) * 100) : 0}%` }} />

@@ -675,6 +675,10 @@ iframe#nl-badge-frame { z-index: 3 !important; pointer-events: none; }
 .bar-col span { width: 100%; background: var(--green); border-radius: 6px 6px 0 0; }
 .lesson-board { width: min(100%, 420px); }
 .avatar { width: 72px; height: 72px; object-fit: cover; border-radius: 16px; }
+.update-banner { background: #c2410c; color: #fff; text-align: center; padding: 10px 14px; font-weight: 700; }
+.side-version, .app-version { color: var(--muted); font-size: 0.82rem; }
+.side-version { margin: 8px 8px 0; }
+.app-version { margin-left: auto; }
 .job-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
 .job-bar span { display: block; height: 6px; background: var(--green); }
 .job-bar small { display: block; padding: 4px 12px; color: var(--muted); }
