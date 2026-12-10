@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Chess } from "chess.js";
 import { useApp } from "../state";
@@ -11,6 +11,8 @@ import { celebrationFor, isDue, LINE_LABEL, lineView, markClean, markStudied, op
 import { kindFromText } from "../lib/explore";
 import { ExplainCard } from "../components/ExplainCard";
 import { OpeningExplore } from "./OpeningExplore";
+import { MiniBoard } from "../components/MiniBoard";
+import { MODE_CARDS, chapterAction, firstPlayableStep, nextChapterId } from "../lib/coursestart";
 
 type Mode = "learn" | "practice" | "odd" | "explore";
 
@@ -24,8 +26,9 @@ export function CoursePage() {
   const [wrong, setWrong] = useState("");
   const [hint, setHint] = useState(false);
   const [celebrate, setCelebrate] = useState<{ title: string; text: string; strong: boolean } | null>(null);
+  const [playing, setPlaying] = useState(false);
   const dirty = useRef(false);
-  const reply = useRef<number | null>(null);
+  const hintRef = useRef(false);
   const pool = mode === "odd" ? course?.deviations ?? [] : course?.lines ?? [];
   const line = pool.find((item) => item.id === lineId) ?? pool[0];
 
@@ -33,19 +36,15 @@ export function CoursePage() {
   const move = line?.moves[ply];
   const showGuide = move && move.actor === "you" && (mode === "learn" || hint || Boolean(wrong));
   const guide = showGuide ? squares(fen, move.san) : null;
+  hintRef.current = hint;
 
-  if (!course || !line) {
-    return <main className="page"><p>Такого дебюта нет.</p><Link to="/openings">К дебютам</Link></main>;
-  }
-
-  const records = course.lines.map((item) => readLine(state.course, course.id, item.id));
+  const records = course?.lines.map((item) => readLine(state.course, course.id, item.id)) ?? [];
   const score = openingScore(records);
-  const devRecords = course.deviations.map((item) => readLine(state.course, course.id, item.id));
+  const devRecords = course?.deviations.map((item) => readLine(state.course, course.id, item.id)) ?? [];
   const devScore = openingScore(devRecords);
-  const side = course.color === "b" ? "black" : "white";
+  const side = course?.color === "b" ? "black" : "white";
 
   function restart(next = line?.id ?? "", nextMode = mode) {
-    if (reply.current != null) window.clearTimeout(reply.current);
     const list = nextMode === "odd" ? course?.deviations ?? [] : course?.lines ?? [];
     let id = list.some((item) => item.id === next) ? next : list[0]?.id ?? "";
     if (nextMode === "odd" && next === "" && course) {
@@ -77,17 +76,17 @@ export function CoursePage() {
 
   function advance(current: CourseLine, at: number) {
     const next = at + 1;
-    if (next >= current.moves.length) {
-      setPly(next);
-      finish(current, !dirty.current && !hint);
-      return;
-    }
     setPly(next);
-    const following = current.moves[next];
-    if (following?.actor === "opp") {
-      reply.current = window.setTimeout(() => advance(current, next), 520);
-    }
+    if (next >= current.moves.length) finish(current, !dirty.current && !hintRef.current);
   }
+
+  useEffect(() => {
+    if (!playing || mode === "explore" || !line) return;
+    const step = line.moves[ply];
+    if (!step || step.actor !== "opp") return;
+    const timer = window.setTimeout(() => advance(line, ply), 480);
+    return () => window.clearTimeout(timer);
+  }, [playing, mode, line, ply]);
 
   function onMove(from: string, to: string, promotion?: string) {
     if (!move || move.actor !== "you") return false;
@@ -109,46 +108,77 @@ export function CoursePage() {
     return true;
   }
 
-  const oppName = course.color === "b" ? "Ответ белых." : "Ответ чёрных.";
-  const list = mode === "odd" ? course.deviations : course.lines;
-  const menu = (
-    <>
-      <p className="eyebrow"><Link to="/openings">Дебюты</Link></p>
-      <h1>{score.done ? "✓ " : ""}{course.title}</h1>
-      <p className="quiet">{score.percent}% · закреплено {score.firm} из {course.lines.length}</p>
-      <div className="segmented">
-        <button type="button" className={mode === "learn" ? "active" : ""} onClick={() => restart(line.id, "learn")}>Объяснение</button>
-        <button type="button" className={mode === "practice" ? "active" : ""} onClick={() => restart(line.id, "practice")}>По памяти</button>
-        <button type="button" className={mode === "odd" ? "active" : ""} onClick={() => restart("", "odd")}>Нестандартные</button>
-        <button type="button" className={mode === "explore" ? "active" : ""} onClick={() => restart(course.lines.some((item) => item.id === line.id) ? line.id : course.lines[0].id, "explore")}>Ход соперника</button>
-      </div>
-      {mode === "odd" ? (
-        <>
-          <h2>Что делать, если соперник сыграл…</h2>
-          <p className="quiet">Освоено {devScore.firm} из {course.deviations.length}. Стрелка — после ошибки или по кнопке.</p>
-          <button type="button" className="btn secondary" onClick={() => restart("", "odd")}>Другой ответ</button>
-        </>
-      ) : null}
-      <ul className="plain-list">
-        {list.map((item) => {
-          const record = readLine(state.course, course.id, item.id);
-          const view = lineView(record);
-          const due = isDue(record, today);
-          return (
-            <li key={item.id}>
-              <button type="button" onClick={() => restart(item.id, mode === "explore" && !course.lines.some((row) => row.id === item.id) ? "odd" : mode)}>
-                {(view === "firm" || view === "mastered") ? "✓ " : ""}{item.title}
-              </button>
-              <span className="quiet">{LINE_LABEL[view]}{due ? " · повторить" : ""}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
+  function begin(id: string) {
+    restart(id, mode);
+    setPlaying(true);
+  }
 
-  if (mode === "explore") {
-    return <OpeningExplore course={course} line={line} menu={menu} />;
+  if (!course || !line) {
+    return <main className="page"><p>Такого дебюта нет.</p><Link to="/openings">К дебютам</Link></main>;
+  }
+
+  const oppName = course.color === "b" ? "Ответ белых." : "Ответ чёрных.";
+  const sideLabel = course.color === "b" ? "За чёрных" : "За белых";
+  const list = mode === "odd" ? course.deviations : course.lines;
+  const views = list.map((item) => lineView(readLine(state.course, course.id, item.id)));
+  const dues = list.map((item) => isDue(readLine(state.course, course.id, item.id), today));
+  const firstId = nextChapterId(list, views, dues);
+
+  if (playing && mode === "explore") {
+    return (
+      <OpeningExplore
+        course={course}
+        line={line}
+        menu={<button type="button" className="btn ghost" onClick={() => setPlaying(false)}>К главам</button>}
+      />
+    );
+  }
+
+  if (!playing) {
+    return (
+      <main className="page course-home">
+        <header className="course-hero">
+          <p className="eyebrow"><Link to="/openings">Все дебюты</Link></p>
+          <p className="side-pill">{sideLabel}</p>
+          <h1>{course.title}</h1>
+          <p>{course.intro[0]}</p>
+          <div className="progress-track" aria-hidden="true"><span style={{ width: `${score.percent}%` }} /></div>
+          <p className="quiet">{score.percent}% · закреплено {score.firm} из {course.lines.length}</p>
+          <button type="button" className="btn block" onClick={() => begin(firstId)}>Начать с первой непройденной главы</button>
+        </header>
+        <div className="mode-grid" role="group" aria-label="Режим">
+          {MODE_CARDS.map((card) => (
+            <button key={card.id} type="button" className={mode === card.id ? "mode-card active" : "mode-card"} onClick={() => setMode(card.id)}>
+              <span className="mode-icon" aria-hidden="true">{card.icon}</span>
+              <strong>{card.title}</strong>
+              <small>{card.text}</small>
+            </button>
+          ))}
+        </div>
+        {mode === "odd" && <p className="quiet">Освоено {devScore.firm} из {course.deviations.length}. Стрелка после ошибки или по кнопке.</p>}
+        <div className="chapter-list">
+          {list.map((item, index) => {
+            const view = views[index];
+            const due = dues[index];
+            const action = chapterAction(view, due);
+            const preview = firstPlayableStep(item);
+            return (
+              <button key={item.id} type="button" className="chapter-card" onClick={() => begin(item.id)}>
+                <MiniBoard fen={preview.fen} />
+                <span className="chapter-copy">
+                  <span className="chap-num">Глава {index + 1}</span>
+                  <strong>{item.title}</strong>
+                  <span className="chapter-blurb">{item.blurb}</span>
+                  <span className={`status-badge ${view}`}>{badgeText(view)}{due ? " · повторить" : ""}</span>
+                  <span className="progress-track thin" aria-hidden="true"><span style={{ width: `${viewPercent(view)}%` }} /></span>
+                </span>
+                <span className="btn">{action}</span>
+              </button>
+            );
+          })}
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -163,8 +193,9 @@ export function CoursePage() {
         />
       </div>
       <aside className="board-side">
-        {menu}
-        <h2>{line.title}</h2>
+        <button type="button" className="btn ghost" onClick={() => setPlaying(false)}>К главам</button>
+        <h1>{line.title}</h1>
+        <p className="quiet">{sideLabel} · {MODE_CARDS.find((card) => card.id === mode)?.title}</p>
         <ExplainCard kind={kindFromText(line.blurb)} title={line.title} text={line.blurb} />
         {move?.say ? <ExplainCard kind={move.actor === "you" ? "plan" : "idea"} title={move.actor === "you" ? "Твой ход" : oppName} text={move.say} moves={[move.san]} /> : move ? <p className="lede">{move.actor === "you" ? "Твой ход." : oppName}</p> : <p className="lede">Линия пройдена. {(mode === "practice" || mode === "odd") && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
         {wrong && <p className="quiet warn">{wrong}</p>}
@@ -183,6 +214,19 @@ export function CoursePage() {
       )}
     </main>
   );
+}
+
+function badgeText(view: "new" | "studied" | "firm" | "mastered"): string {
+  if (view === "firm") return `${LINE_LABEL.firm} ✓`;
+  if (view === "mastered") return `${LINE_LABEL.mastered} ★`;
+  return LINE_LABEL[view];
+}
+
+function viewPercent(view: "new" | "studied" | "firm" | "mastered"): number {
+  if (view === "mastered") return 100;
+  if (view === "firm") return 70;
+  if (view === "studied") return 40;
+  return 0;
 }
 
 function fenAt(line: CourseLine, ply: number): string {
