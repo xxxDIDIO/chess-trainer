@@ -4,12 +4,27 @@ import { Board } from "../components/Board";
 import { ExplainStack } from "../components/ExplainCard";
 import type { CourseLine, OpeningCourse } from "../openings/italian";
 import { bookReply, explainPosition, type ExplainNote } from "../lib/explore";
+import type { CompletionAction } from "../lib/coursestart";
 import { getEngine } from "../lib/engine";
-import { sanOfUci } from "../lib/notation";
+import { sanOfUci, sanToRu } from "../lib/notation";
 
 type Node = { fen: string; san: string };
 
-export function OpeningExplore({ course, line, menu }: { course: OpeningCourse; line: CourseLine; menu: ReactNode }) {
+export function OpeningExplore({
+  course,
+  line,
+  menu,
+  actions,
+  ideas,
+  onAction,
+}: {
+  course: OpeningCourse;
+  line: CourseLine;
+  menu: ReactNode;
+  actions: CompletionAction[];
+  ideas: string[];
+  onAction: (action: CompletionAction) => void;
+}) {
   const [nodes, setNodes] = useState<Node[]>(() => mainLine(line));
   const [cursor, setCursor] = useState(0);
   const [notes, setNotes] = useState<ExplainNote[]>([]);
@@ -118,7 +133,15 @@ export function OpeningExplore({ course, line, menu }: { course: OpeningCourse; 
       <aside className="board-side">
         {menu}
         <h2>Ход соперника</h2>
+        <p><strong>Ход {Math.min(cursor + 1, Math.max(line.moves.length, 1))} из {line.moves.length}</strong></p>
         <p>{oppTurn ? "Поставь любой ход соперника." : busy ? "Думаю над ответом…" : "Стрелка — лучший ответ за тебя."}</p>
+        <ol className="move-list">
+          {nodes.slice(1).map((node, index) => (
+            <li key={`${node.san}-${index}`}>
+              <button type="button" className={index + 1 === cursor ? "active" : ""} onClick={() => setCursor(index + 1)}>{sanToRu(node.san)}</button>
+            </li>
+          ))}
+        </ol>
         <div className="action-row">
           <button type="button" className="btn secondary" onClick={() => setCursor((value) => Math.max(0, value - 1))}>Назад</button>
           <button type="button" className="btn secondary" onClick={() => setCursor((value) => Math.min(nodes.length - 1, value + 1))}>Вперёд</button>
@@ -128,7 +151,19 @@ export function OpeningExplore({ course, line, menu }: { course: OpeningCourse; 
         {!oppTurn && arrowSan && (
           <button type="button" className="btn" onClick={() => pushMove(arrowSan)}>Поставить ответ</button>
         )}
-        <ExplainStack notes={notes} />
+        {cursor > 0 && cursor === line.moves.length && nodes.slice(1).every((node, index) => node.san === line.moves[index]?.san) ? (
+          <section className="completion-card">
+            <h2>Линия пройдена</h2>
+            <ul className="idea-list">{ideas.map((idea) => <li key={idea}>{idea}</li>)}</ul>
+            <div className="completion-actions">
+              {actions.map((action) => (
+                <button key={action.id} type="button" className={action.id === "memory" || action.id === "next" ? "btn block" : "btn secondary block"} onClick={() => onAction(action)}>{action.label}</button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <ExplainStack notes={notes} />
+        )}
       </aside>
     </main>
   );

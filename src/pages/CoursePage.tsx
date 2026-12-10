@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Chess } from "chess.js";
 import { useApp } from "../state";
 import { Board } from "../components/Board";
 import { Celebrate, motionReduced } from "../components/Celebrate";
-import { courseById } from "../openings/catalog";
+import { OPENING_COURSES, courseById } from "../openings/catalog";
 import type { CourseLine, CourseMove } from "../openings/italian";
 import { sanToRu } from "../lib/notation";
 import { celebrationFor, isDue, LINE_LABEL, lineView, markClean, markStudied, openingScore, readLine, writeLine } from "../lib/courseprogress";
-import { kindFromText } from "../lib/explore";
 import { ExplainCard } from "../components/ExplainCard";
 import { OpeningExplore } from "./OpeningExplore";
 import { MiniBoard } from "../components/MiniBoard";
-import { MODE_CARDS, chapterAction, firstPlayableStep, nextChapterId } from "../lib/coursestart";
+import { MODE_CARDS, chapterAction, chapterIdeas, completionActions, firstPlayableStep, nextChapterId, statusChange, stepText, type CompletionAction } from "../lib/coursestart";
 
 type Mode = "learn" | "practice" | "odd" | "explore";
 
 export function CoursePage() {
   const { courseId = "italian" } = useParams();
+  const navigate = useNavigate();
   const course = courseById(courseId);
   const { state, today, update } = useApp();
   const [lineId, setLineId] = useState(course?.lines[0]?.id ?? "");
@@ -27,8 +27,11 @@ export function CoursePage() {
   const [hint, setHint] = useState(false);
   const [celebrate, setCelebrate] = useState<{ title: string; text: string; strong: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [reached, setReached] = useState(0);
+  const [result, setResult] = useState<{ before: "new" | "studied" | "firm" | "mastered"; after: "new" | "studied" | "firm" | "mastered"; clean: boolean } | null>(null);
   const dirty = useRef(false);
   const hintRef = useRef(false);
+  const hold = useRef(false);
   const pool = mode === "odd" ? course?.deviations ?? [] : course?.lines ?? [];
   const line = pool.find((item) => item.id === lineId) ?? pool[0];
 
@@ -55,9 +58,12 @@ export function CoursePage() {
     setLineId(id);
     setMode(nextMode);
     setPly(0);
+    setReached(0);
+    setResult(null);
     setWrong("");
     setHint(false);
     dirty.current = false;
+    hold.current = false;
   }
 
   function finish(current: CourseLine, clean: boolean) {
@@ -65,23 +71,31 @@ export function CoursePage() {
     const memory = clean && (mode === "practice" || mode === "odd");
     const prev = readLine(state.course, course.id, current.id);
     const preview = memory ? markClean(prev, today) : markStudied(prev);
-    const prize = celebrationFor(lineView(prev), lineView(preview));
+    const before = lineView(prev);
+    const after = lineView(preview);
+    const prize = celebrationFor(before, after) ?? {
+      title: memory && clean ? "Чисто" : "Глава пройдена",
+      text: memory && clean ? "Линия сыграна без ошибок." : "Можно закрепить её по памяти или открыть следующую.",
+      strong: Boolean(memory && clean),
+    };
     update((app) => {
       const latest = readLine(app.course, course.id, current.id);
       const next = memory ? markClean(latest, today) : markStudied(latest);
       return { ...app, course: writeLine(app.course, course.id, current.id, next) };
     });
-    if (prize) setCelebrate(prize);
+    setResult({ before, after, clean: Boolean(memory && clean) });
+    setCelebrate(prize);
   }
 
   function advance(current: CourseLine, at: number) {
     const next = at + 1;
     setPly(next);
+    setReached((value) => Math.max(value, next));
     if (next >= current.moves.length) finish(current, !dirty.current && !hintRef.current);
   }
 
   useEffect(() => {
-    if (!playing || mode === "explore" || !line) return;
+    if (!playing || mode === "explore" || !line || hold.current) return;
     const step = line.moves[ply];
     if (!step || step.actor !== "opp") return;
     const timer = window.setTimeout(() => advance(line, ply), 480);
@@ -104,8 +118,24 @@ export function CoursePage() {
       return false;
     }
     setWrong("");
+    hold.current = false;
     if (line) advance(line, ply);
     return true;
+  }
+
+  function jump(to: number) {
+    hold.current = true;
+    setPly(Math.max(0, Math.min(to, reached)));
+  }
+
+  function goForward() {
+    if (!line || ply >= line.moves.length) return;
+    if (mode !== "learn" && ply >= reached) return;
+    hold.current = true;
+    const next = ply + 1;
+    setPly(next);
+    setReached((value) => Math.max(value, next));
+    if (next >= line.moves.length && !result) finish(line, false);
   }
 
   function begin(id: string) {
@@ -124,12 +154,57 @@ export function CoursePage() {
   const dues = list.map((item) => isDue(readLine(state.course, course.id, item.id), today));
   const firstId = nextChapterId(list, views, dues);
 
+  const finished = ply >= line.moves.length;
+  const shown = line.moves[Math.min(ply, line.moves.length - 1)];
+  const chapterIndex = list.findIndex((item) => item.id === line.id);
+  const nextLine = chapterIndex >= 0 ? list[chapterIndex + 1] : undefined;
+  const other = OPENING_COURSES.find((item) => item.id !== course.id);
+  const actions = completionActions({
+    mode,
+    hasNext: Boolean(nextLine),
+    hasDeviations: course.deviations.length > 0,
+    otherTitle: other ? other.title : "",
+  });
+
+  function runAction(action: CompletionAction) {
+    setCelebrate(null);
+    if (action.id === "memory") {
+      restart(line.id, "practice");
+      setPlaying(true);
+      return;
+    }
+    if (action.id === "next" && nextLine) {
+      restart(nextLine.id, mode);
+      setPlaying(true);
+      return;
+    }
+    if (action.id === "again") {
+      restart(line.id, mode);
+      setPlaying(true);
+      return;
+    }
+    if (action.id === "odd") {
+      restart(course?.deviations[0]?.id ?? "", "odd");
+      setPlaying(true);
+      return;
+    }
+    if (action.id === "other" && other) {
+      setPlaying(false);
+      navigate(`/openings/${other.id}`);
+      return;
+    }
+    setPlaying(false);
+  }
+
   if (playing && mode === "explore") {
     return (
       <OpeningExplore
         course={course}
         line={line}
         menu={<button type="button" className="btn ghost" onClick={() => setPlaying(false)}>К главам</button>}
+        actions={actions}
+        ideas={chapterIdeas(line)}
+        onAction={runAction}
       />
     );
   }
@@ -196,8 +271,33 @@ export function CoursePage() {
         <button type="button" className="btn ghost" onClick={() => setPlaying(false)}>К главам</button>
         <h1>{line.title}</h1>
         <p className="quiet">{sideLabel} · {MODE_CARDS.find((card) => card.id === mode)?.title}</p>
-        <ExplainCard kind={kindFromText(line.blurb)} title={line.title} text={line.blurb} />
-        {move?.say ? <ExplainCard kind={move.actor === "you" ? "plan" : "idea"} title={move.actor === "you" ? "Твой ход" : oppName} text={move.say} moves={[move.san]} /> : move ? <p className="lede">{move.actor === "you" ? "Твой ход." : oppName}</p> : <p className="lede">Линия пройдена. {(mode === "practice" || mode === "odd") && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
+        <div className="play-actions">
+          <button type="button" className="btn secondary" onClick={() => jump(ply - 1)} disabled={ply === 0}>Назад</button>
+          <strong>Ход {Math.min(ply + 1, line.moves.length)} из {line.moves.length}</strong>
+          <button type="button" className="btn secondary" onClick={goForward} disabled={mode !== "learn" && ply >= reached}>Вперёд</button>
+        </div>
+        <ol className="move-list">
+          {line.moves.map((step, index) => (
+            <li key={`${step.san}-${index}`}>
+              <button type="button" className={index === ply ? "active" : ""} disabled={index > reached} onClick={() => jump(index)}>{sanToRu(step.san)}</button>
+            </li>
+          ))}
+        </ol>
+        {finished && result ? (
+          <section className="completion-card">
+            <h2>{statusChange(result.before, result.after)}</h2>
+            <ul className="idea-list">
+              {chapterIdeas(line).map((idea) => <li key={idea}>{idea}</li>)}
+            </ul>
+            <div className="completion-actions">
+              {actions.map((action) => (
+                <button key={action.id} type="button" className={action.id === "memory" || action.id === "next" ? "btn block" : "btn secondary block"} onClick={() => runAction(action)}>{action.label}</button>
+              ))}
+            </div>
+          </section>
+        ) : shown ? (
+          <ExplainCard kind={shown.actor === "you" ? "plan" : "idea"} title={shown.actor === "you" ? "Твой ход" : oppName} text={stepText(shown, course.color)} moves={[shown.san]} />
+        ) : null}
         {wrong && <p className="quiet warn">{wrong}</p>}
         {mode !== "learn" && move?.actor === "you" && (
           <button type="button" className="btn secondary" onClick={() => setHint(true)}>Подсказка</button>

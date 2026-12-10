@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { playSound } from "../lib/sounds";
 
 const COLORS = ["#e11d48", "#f59e0b", "#22c55e", "#38bdf8", "#a78bfa", "#fb7185"];
@@ -16,9 +17,16 @@ export function Celebrate({
   reduce: boolean;
   onClose: () => void;
 }) {
+  const born = useRef(0);
   useEffect(() => {
+    born.current = Date.now();
     playSound(strong ? "end" : "correct");
   }, [strong]);
+
+  function close() {
+    if (Date.now() - born.current < 450) return;
+    onClose();
+  }
 
   const bits = Array.from({ length: 18 }, (_, index) => ({
     left: `${(index * 53) % 100}%`,
@@ -26,8 +34,8 @@ export function Celebrate({
     color: COLORS[index % COLORS.length],
   }));
 
-  return (
-    <div className="celebrate-back" onClick={onClose}>
+  return createPortal(
+    <div className="celebrate-back" onClick={close}>
       {!reduce && (
         <div className="confetti" aria-hidden="true">
           {bits.map((bit, index) => (
@@ -41,7 +49,8 @@ export function Celebrate({
         <p>{text}</p>
         <button type="button" className="btn" onClick={onClose}>Дальше</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

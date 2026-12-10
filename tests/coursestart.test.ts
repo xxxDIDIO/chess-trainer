@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MiniBoard } from "../src/components/MiniBoard";
-import { MODE_CARDS, chapterAction, chapterCanStart, firstPlayableStep, nextChapterId } from "../src/lib/coursestart";
+import { MODE_CARDS, chapterAction, chapterCanStart, chapterIdeas, completionActions, firstPlayableStep, nextChapterId, stepText, type LessonMode } from "../src/lib/coursestart";
 import { OPENING_COURSES } from "../src/openings/catalog";
 
 describe("opening chapters start", () => {
@@ -36,5 +36,35 @@ describe("opening chapters start", () => {
       ["studied", "new"],
       [false, false],
     )).toBe("b");
+  });
+
+  it("offers completion actions for every chapter and mode", () => {
+    const modes: LessonMode[] = ["learn", "practice", "odd", "explore"];
+    for (const course of OPENING_COURSES) {
+      const other = OPENING_COURSES.find((item) => item.id !== course.id);
+      const pools = [course.lines, course.deviations];
+      for (const pool of pools) {
+        pool.forEach((line, index) => {
+          expect(chapterIdeas(line).length).toBeGreaterThan(0);
+          for (const move of line.moves) {
+            expect(stepText(move, course.color)).toMatch(/\S/);
+          }
+          for (const mode of modes) {
+            const actions = completionActions({
+              mode,
+              hasNext: index < pool.length - 1,
+              hasDeviations: course.deviations.length > 0,
+              otherTitle: other ? other.title : "",
+            });
+            const labels = actions.map((action) => action.label);
+            expect(labels, `${course.id}:${line.id}:${mode}`).toContain("Пройти ещё раз");
+            expect(labels).toContain("К главам");
+            if (mode === "learn" || mode === "explore") expect(labels).toContain("Закрепить по памяти");
+            if (index < pool.length - 1) expect(labels).toContain("Следующая глава");
+            if (index === pool.length - 1 && mode !== "odd") expect(labels).toContain("Нестандартные ответы");
+          }
+        });
+      }
+    }
   });
 });

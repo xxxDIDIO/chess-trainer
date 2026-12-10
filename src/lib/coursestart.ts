@@ -1,6 +1,14 @@
 import { Chess } from "chess.js";
-import type { CourseLine } from "../openings/italian";
-import type { LineView } from "./courseprogress";
+import type { CourseLine, CourseMove } from "../openings/italian";
+import { LINE_LABEL, type LineView } from "./courseprogress";
+import { sanToRu } from "./notation";
+
+export type LessonMode = "learn" | "practice" | "odd" | "explore";
+
+export type CompletionAction = {
+  id: "memory" | "next" | "again" | "menu" | "odd" | "other";
+  label: string;
+};
 
 export type PlayableStep = {
   fen: string;
@@ -50,6 +58,45 @@ export function nextChapterId(lines: CourseLine[], views: LineView[], due: boole
   const fresh = views.findIndex((view) => view === "new");
   if (fresh >= 0) return lines[fresh].id;
   return lines[0]?.id ?? "";
+}
+
+export function chapterIdeas(line: CourseLine): string[] {
+  const says = line.moves.filter((move) => move.actor === "you" && move.say.trim()).map((move) => move.say.trim());
+  if (says.length >= 2) return says.slice(0, 3);
+  const bits = line.blurb.split(/(?<=[.!])\s+/).map((bit) => bit.trim()).filter(Boolean);
+  return [...says, ...bits].slice(0, 3);
+}
+
+export function stepText(move: CourseMove, student: "w" | "b"): string {
+  if (move.say.trim()) return move.say;
+  const who = move.actor === "you" ? "Твой ход" : student === "b" ? "Ход белых" : "Ход чёрных";
+  return `${who} ${sanToRu(move.san)}. Так продолжается линия.`;
+}
+
+export function statusChange(before: LineView, after: LineView): string {
+  if (before === after) return LINE_LABEL[after];
+  return `${LINE_LABEL[before]} → ${LINE_LABEL[after]}`;
+}
+
+export function completionActions(input: {
+  mode: LessonMode;
+  hasNext: boolean;
+  hasDeviations: boolean;
+  otherTitle: string;
+}): CompletionAction[] {
+  const actions: CompletionAction[] = [];
+  if (input.mode === "learn" || input.mode === "explore") {
+    actions.push({ id: "memory", label: "Закрепить по памяти" });
+  }
+  if (input.hasNext) {
+    actions.push({ id: "next", label: "Следующая глава" });
+  } else {
+    if (input.hasDeviations && input.mode !== "odd") actions.push({ id: "odd", label: "Нестандартные ответы" });
+    if (input.otherTitle) actions.push({ id: "other", label: input.otherTitle });
+  }
+  actions.push({ id: "again", label: "Пройти ещё раз" });
+  actions.push({ id: "menu", label: "К главам" });
+  return actions;
 }
 
 export const MODE_CARDS = [

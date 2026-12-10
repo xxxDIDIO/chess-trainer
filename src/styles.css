@@ -288,7 +288,7 @@ img { display: block; }
 
 .board-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 420px);
   height: 100dvh;
   min-height: 0;
   background: var(--bg);
@@ -329,13 +329,19 @@ select option { background-color: var(--surface); color: var(--ink); }
 .board-side {
   height: 100dvh;
   overflow: auto;
-  padding: 16px 16px 24px;
+  padding: 20px 22px 28px;
   border-left: 1px solid var(--line);
   background: var(--bg-2);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  font-size: 1.08rem;
 }
+.board-side h1 { font-size: 1.5rem; }
+.completion-card { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--green); }
+.idea-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.completion-actions { display: grid; gap: 8px; }
+.move-list button.active { background: var(--green-soft); color: var(--ink); font-weight: 800; }
 .board-side > * { flex-shrink: 0; }
 .lines-open { grid-template-columns: 1fr; }
 .lines-open .board-stage { display: none; }
@@ -576,7 +582,8 @@ select option { background-color: var(--surface); color: var(--ink); }
   mix-blend-mode: difference;
   filter: invert(1) grayscale(1);
 }
-.move-list { max-height: 280px; overflow: auto; display: grid; gap: 4px; margin: 8px 0; }
+.move-list { max-height: 180px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.move-list button { min-height: 36px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 4px 8px; }
 .move-row { display: grid; grid-template-columns: 32px 1fr 1fr; gap: 4px; align-items: center; }
 .move-row button { min-height: 40px; border: 0; background: transparent; color: var(--ink); border-radius: 8px; text-align: left; padding: 4px 8px; }
 .move-row button.current { background: var(--gold-soft); }
