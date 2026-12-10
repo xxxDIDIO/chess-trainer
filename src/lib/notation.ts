@@ -12,6 +12,13 @@ export function sanToRu(san: string): string {
     .replaceAll("x", ":");
 }
 
+/** Chess.com lines are SAN. Lichess exports UCI. Either form is accepted. */
+export function applyMove(chess: Chess, token: string) {
+  const text = token.trim();
+  if (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(text)) return playUci(chess, text);
+  return chess.move(text);
+}
+
 export function playUci(chess: Chess, uci: string) {
   const from = uci.slice(0, 2);
   const to = uci.slice(2, 4);

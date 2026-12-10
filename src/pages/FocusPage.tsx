@@ -42,7 +42,7 @@ export function FocusPage() {
       await runFocus(fresh, (game) => (sideFromName(game.white, game.black, name) === "white" ? "w" : "b"), state.settings.focusMs, apply);
       update((current) => {
         const chosen = fetched.map((game) => current.focusGames[game.id]).filter(Boolean);
-        const next = assembleReport(chosen, current.focusReport?.counts, { at: dateKey(), name, source });
+        const next = assembleReport(chosen, current.focusReport, { at: dateKey(), name, source });
         return { ...current, focusReport: next };
       });
     } catch (reason) {
@@ -92,7 +92,21 @@ export function FocusPage() {
               </article>
             ))}
             {report.deltas.map((line) => <p key={line}>{line}</p>)}
+            <p className="quiet">
+              Ошибки по стадии: дебют {report.counts.opening ?? 0}, середина {report.counts.middle ?? 0}, окончание {report.counts.end ?? 0}.
+              Цейтнот {report.counts.time ?? 0}.
+            </p>
           </section>
+          {report.openings?.length > 0 && (
+            <section className="panel">
+              <h2>Дебюты белыми и чёрными</h2>
+              <ul className="plain-list">
+                {report.openings.map((row) => (
+                  <li key={row.name}><span>{row.name}</span><span>+{row.wins} −{row.losses} ={row.draws}</span></li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="panel">
             <h2>Точность партий</h2>
             <div className="bars">

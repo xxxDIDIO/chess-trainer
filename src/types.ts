@@ -110,9 +110,11 @@ export type FocusReport = {
   themes: string[];
   games: number;
   accuracy: number;
+  samples: number;
   counts: Record<string, number>;
   deltas: string[];
   top: FocusTop[];
+  openings: { name: string; wins: number; losses: number; draws: number }[];
   list: { id: string; opening: string; you: "w" | "b"; accuracy: number; result: string }[];
 };
 

@@ -127,9 +127,11 @@ function normalizeFocus(raw: FocusReport | null | undefined): FocusReport | null
     themes: raw.themes.filter((theme) => typeof theme === "string"),
     games: numberOr(raw.games, 0),
     accuracy: numberOr(raw.accuracy, 0),
+    samples: numberOr(raw.samples, 0),
     counts: raw.counts && typeof raw.counts === "object" ? raw.counts : {},
     deltas: Array.isArray(raw.deltas) ? raw.deltas.filter((line) => typeof line === "string") : [],
     top: Array.isArray(raw.top) ? raw.top : [],
+    openings: Array.isArray(raw.openings) ? raw.openings : [],
     list: Array.isArray(raw.list) ? raw.list : [],
   };
 }

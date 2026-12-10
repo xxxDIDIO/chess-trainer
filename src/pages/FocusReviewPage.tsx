@@ -5,7 +5,7 @@ import { useApp } from "../state";
 import { Board } from "../components/Board";
 import { explainMove } from "../lib/deepfocus";
 import { MARK_LABEL } from "../lib/analysis";
-import { sanToRu } from "../lib/notation";
+import { applyMove, sanToRu } from "../lib/notation";
 
 export function FocusReviewPage() {
   const { state } = useApp();
@@ -17,7 +17,7 @@ export function FocusReviewPage() {
     const chess = new Chess();
     for (const san of game.sans.slice(0, ply)) {
       try {
-        chess.move(san);
+        if (!applyMove(chess, san)) break;
       } catch {
         break;
       }
@@ -28,11 +28,12 @@ export function FocusReviewPage() {
     return <main className="page"><p>Эта партия ещё не разобрана.</p><Link to="/focus">К слабым местам</Link></main>;
   }
   const marked = game.moves.find((move) => move.ply === ply - 1) ?? game.moves.find((move) => move.ply === ply);
-  const best = marked && marked.best.length >= 4 ? { from: marked.best.slice(0, 2), to: marked.best.slice(2, 4) } : null;
+  const showBest = marked && marked.best.length >= 4 && marked.uci.slice(0, 4) !== marked.best.slice(0, 4);
+  const best = showBest ? { from: marked.best.slice(0, 2), to: marked.best.slice(2, 4) } : null;
   return (
     <main className="board-layout">
       <div className="board-stage">
-        <Board fen={fen} orientation={game.you === "w" ? "white" : "black"} interactive={false} arrows={best ? [best] : []} />
+        <Board fen={fen} orientation={game.you === "w" ? "white" : "black"} interactive={false} hint={best} arrows={best ? [best] : []} />
       </div>
       <aside className="board-side">
         <p className="eyebrow"><Link to="/focus">Слабые места</Link></p>

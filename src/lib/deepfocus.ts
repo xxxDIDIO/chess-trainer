@@ -81,7 +81,7 @@ export function tagsForMove(facts: MoveFacts): WeakKey[] {
   if (!same && isFreeCapture(facts.fenBefore, facts.bestUci, facts.you)) tags.add("free");
   if (!same && isFork(facts.fenBefore, facts.bestUci)) tags.add("fork");
   if (!same && isPinOrSkewer(facts.fenBefore, facts.bestUci)) tags.add("pin");
-  if (allowsFork(facts.fenBefore, facts.playedUci, facts.you)) tags.add("allow");
+  if (allowsFork(facts.fenBefore, facts.playedUci, facts.you) || allowsMate(facts.fenBefore, facts.playedUci)) tags.add("allow");
   if (backRank(facts.fenBefore, facts.you)) tags.add("backrank");
   if (badTrade(facts.fenBefore, facts.playedUci, facts.you)) tags.add("trade");
   if (facts.ply < 24 && kingInCenter(facts.fenBefore, facts.you)) tags.add("king");
@@ -194,6 +194,17 @@ function isPinOrSkewer(fen: string, uci: string): boolean {
   if (!play(chess, uci)) return false;
   const from = uci.slice(2, 4) as Square;
   return rayHitsTwo(chess, from);
+}
+
+function allowsMate(fen: string, uci: string): boolean {
+  const chess = new Chess(fen);
+  if (!play(chess, uci)) return false;
+  for (const move of chess.moves({ verbose: true })) {
+    const copy = new Chess(chess.fen());
+    copy.move(move);
+    if (copy.isCheckmate()) return true;
+  }
+  return false;
 }
 
 function allowsFork(fen: string, uci: string, you: "w" | "b"): boolean {
@@ -393,19 +404,33 @@ export function countTags(games: { moves: { tags: string[]; mark: string }[]; ac
   return { counts, openings };
 }
 
+export function perHundred(counts: Partial<Record<WeakKey, number>>, samples: number): Partial<Record<WeakKey, number>> {
+  const denom = Math.max(1, samples);
+  const out: Partial<Record<WeakKey, number>> = {};
+  for (const key of Object.keys(WEAK_TEXT) as WeakKey[]) out[key] = Math.round(((counts[key] ?? 0) * 100) / denom);
+  return out;
+}
+
 export function assembleReport(
   games: FocusGame[],
-  previous: Record<string, number> | undefined,
+  previous: { counts?: Record<string, number>; samples?: number; themes?: string[] } | Record<string, number> | null | undefined,
   meta: { at: string; name: string; source: "chesscom" | "lichess" },
 ): FocusReport {
   const { counts, openings } = countTags(games);
-  const prev = previous as Partial<Record<WeakKey, number>> | undefined;
-  const top = topWeaknesses(counts, prev).map((item) => ({ ...item, href: WEAK_TEXT[item.key].href }));
+  const samples = games.reduce((sum, game) => sum + game.moves.length, 0);
+  const previousReport = previous && typeof previous === "object" && Array.isArray((previous as { themes?: unknown }).themes) ? previous as { counts?: Record<string, number>; samples?: number } : null;
+  const prevCounts = (previousReport ? previousReport.counts : previous) ?? {};
+  const prevSamples = previousReport?.samples ?? 0;
+  const nowRate = prevSamples > 0 ? perHundred(counts, samples) : counts;
+  const wasRate = prevSamples > 0 ? perHundred(prevCounts as Partial<Record<WeakKey, number>>, prevSamples) : (prevCounts as Partial<Record<WeakKey, number>>);
+  const deltas = compareCounts(nowRate, wasRate);
+  const top = topWeaknesses(counts, wasRate).map((item) => ({ ...item, href: WEAK_TEXT[item.key].href }));
   const accuracy = games.length ? Math.round(games.reduce((sum, game) => sum + game.accuracy, 0) / games.length) : 0;
-  const lines = [`Разобрано партий: ${games.length}. Средняя точность ${accuracy}%.`, ...compareCounts(counts, previous ?? {})];
-  for (const [name, row] of openings) {
+  const lines = [`Разобрано партий: ${games.length}. Средняя точность ${accuracy}%.`, ...deltas];
+  const openingRows = [...openings.entries()].map(([name, row]) => ({ name, ...row }));
+  for (const row of openingRows) {
     const total = row.wins + row.losses + row.draws;
-    if (total > 0 && row.losses >= row.wins) lines.push(`${name}: ${row.losses} поражений из ${total}.`);
+    if (total > 0) lines.push(`${row.name}: +${row.wins} −${row.losses} =${row.draws}.`);
   }
   return {
     ...meta,
@@ -413,9 +438,11 @@ export function assembleReport(
     themes: puzzleThemes(counts),
     games: games.length,
     accuracy,
+    samples,
     counts: counts as Record<string, number>,
-    deltas: compareCounts(counts, previous ?? {}),
+    deltas,
     top,
+    openings: openingRows,
     list: games.map((game) => ({ id: game.id, opening: game.opening, you: game.you, accuracy: game.accuracy, result: game.result })),
   };
 }

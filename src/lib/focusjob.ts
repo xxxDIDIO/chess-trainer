@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { whiteEvalToCp } from "./analysis";
+import { applyMove } from "./notation";
 import { accuracyOf, sameMove, scoreMove, tagsForMove } from "./deepfocus";
 import { getEngine } from "./engine";
 import type { FocusGame, FocusMove } from "../types";
@@ -51,7 +52,7 @@ export async function analyzeGame(game: FetchedGame, you: "w" | "b", movetime: n
     const fenBefore = chess.fen();
     if (!mine) {
       try {
-        chess.move(san);
+        if (!applyMove(chess, san)) break;
       } catch {
         break;
       }
@@ -60,7 +61,7 @@ export async function analyzeGame(game: FetchedGame, you: "w" | "b", movetime: n
     const before = await engine.search(fenBefore, { movetime });
     let played;
     try {
-      played = chess.move(san);
+      played = applyMove(chess, san);
     } catch {
       break;
     }

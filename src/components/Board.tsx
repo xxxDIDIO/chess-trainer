@@ -256,6 +256,14 @@ export function Board({
       <div ref={host} className="cg-host" />
       <svg className="draw-layer" viewBox="0 0 8 8" aria-hidden="true">
         {hint && <HintMark from={hint.from} to={hint.to} orientation={orientation} />}
+        {arrows.map((arrow) => (
+          <polygon
+            key={`prop-${arrow.from}-${arrow.to}`}
+            points={arrowPolygon(arrow.from, arrow.to, orientation)}
+            fill="rgba(21, 101, 192, 0.9)"
+            stroke="none"
+          />
+        ))}
         {shapes.map((shape) =>
           shape.kind === "highlight" ? (
             <rect

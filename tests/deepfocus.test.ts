@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { assembleReport, classifyWin, idsToAnalyze, personalPuzzle, tagsForMove } from "../src/lib/deepfocus";
+import { applyMove } from "../src/lib/notation";
 import { themeWeight } from "../src/lib/puzzles";
 import type { FocusGame } from "../src/types";
 
@@ -42,6 +43,21 @@ describe("deep focus", () => {
       ply: 24,
     });
     expect(free).toContain("free");
+    const allowed = tagsForMove({
+      fenBefore: "r5k1/8/8/8/8/8/5PPP/6K1 w - - 0 1",
+      playedUci: "g1h1",
+      bestUci: "g1f1",
+      you: "w",
+      mate: null,
+      beforeCp: 0,
+      afterCp: -800,
+      clock: null,
+      ply: 40,
+    });
+    expect(allowed).toContain("allow");
+    const replay = new Chess();
+    expect(applyMove(replay, "e2e4")).toBeTruthy();
+    expect(applyMove(replay, "e5")).toBeTruthy();
   });
 
   it("turns a blunder into a one-move puzzle and compares two reports", () => {
