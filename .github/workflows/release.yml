@@ -8,7 +8,18 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm run e2e
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,12 +37,9 @@ jobs:
         id: ver
         run: echo "version=$(date -u +%Y.%-m.%-d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      - name: Install, test, and build the site
+      - name: Install and build the site
         run: |
           npm ci
-          npx playwright install chromium
-          npm test
-          npm run e2e
           npm run build
           rm -rf server/dist
           mkdir -p server/dist
