@@ -41,6 +41,25 @@ function mergeThemes(left: Record<string, ThemeStat>, right: Record<string, Them
   return next;
 }
 
+function mergeCourse(left: AppState["course"], right: AppState["course"]): AppState["course"] {
+  const lines: AppState["course"]["lines"] = { ...right.lines };
+  for (const [key, local] of Object.entries(left.lines)) {
+    const other = lines[key];
+    if (!other) {
+      lines[key] = local;
+      continue;
+    }
+    const cleanDays = uniq([...other.cleanDays, ...local.cleanDays]).slice(-8);
+    lines[key] = {
+      studied: other.studied || local.studied,
+      cleanRuns: Math.max(other.cleanRuns, local.cleanRuns),
+      cleanDays,
+      due: other.due && local.due ? (other.due < local.due ? other.due : local.due) : other.due || local.due,
+    };
+  }
+  return { practiced: uniq([...left.practiced, ...right.practiced]), lines };
+}
+
 function mergePuzzles(left: AppState["personalPuzzles"], right: AppState["personalPuzzles"]): AppState["personalPuzzles"] {
   const map = new Map<string, AppState["personalPuzzles"][number]>();
   for (const item of [...right, ...left]) map.set(item.id, item);
@@ -114,7 +133,7 @@ export function mergeAppState(local: AppState, remote: AppState | null): AppStat
     focusReport: !local.focusReport ? remote.focusReport : !remote.focusReport ? local.focusReport : local.focusReport.at >= remote.focusReport.at ? local.focusReport : remote.focusReport,
     focusGames: { ...remote.focusGames, ...local.focusGames },
     personalPuzzles: mergePuzzles(local.personalPuzzles, remote.personalPuzzles),
-    course: { practiced: uniq([...local.course.practiced, ...remote.course.practiced]) },
+    course: mergeCourse(local.course, remote.course),
   });
   merged.settings.lichessToken = local.settings.lichessToken;
   return merged;

@@ -345,7 +345,19 @@ function HintMark({ from, to, orientation }: { from: string; to?: string; orient
         strokeWidth="0.045"
       />
       {to && (
-        <polygon points={arrowPolygon(from, to, orientation)} fill="rgba(21, 101, 192, 0.9)" stroke="none" />
+        <>
+          <rect
+            x={squareCenter(to, orientation).x - 0.42}
+            y={squareCenter(to, orientation).y - 0.42}
+            width="0.84"
+            height="0.84"
+            rx="0.18"
+            fill="rgba(21, 101, 192, 0.28)"
+            stroke="#0d47a1"
+            strokeWidth="0.05"
+          />
+          <polygon points={arrowPolygon(from, to, orientation)} fill="rgba(21, 101, 192, 0.9)" stroke="none" />
+        </>
       )}
     </g>
   );

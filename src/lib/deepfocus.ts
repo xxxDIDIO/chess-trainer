@@ -28,11 +28,11 @@ export const WEAK_TEXT: Record<WeakKey, { title: string; meaning: string; fix: s
   allow: { title: "Допустил вилку или мат", meaning: "После хода у соперника появляется вилка или мат.", fix: "Посмотри один ход соперника, особенно коня.", theme: "fork", href: "/puzzles?mode=themed&theme=fork" },
   backrank: { title: "Последняя горизонталь", meaning: "Король заперт своими пешками, ладья или ферзь дают мат сзади.", fix: "Сделай окно для короля: h3 или h6.", theme: "backRankMate", href: "/puzzles?mode=themed&theme=backRankMate" },
   trade: { title: "Плохие размены", meaning: "Размен оставил меньше материала, чем был.", fix: "Считай, кто что забирает, до того как бить.", theme: "hangingPiece", href: "/lessons/hanging" },
-  king: { title: "Король в центре", meaning: "Ошибка случилась, пока король не ушёл из центра.", fix: "Рокируй, как только вывел коня и слона.", theme: "opening", href: "/course" },
+  king: { title: "Король в центре", meaning: "Ошибка случилась, пока король не ушёл из центра.", fix: "Рокируй, как только вывел коня и слона.", theme: "opening", href: "/openings/italian" },
   pawnend: { title: "Пешечное окончание", meaning: "Ошибка, когда на доске остались только короли и пешки.", fix: "Тренируй короля и пешку против короля.", theme: "endgame", href: "/endgame" },
   time: { title: "Цейтнот", meaning: "Ошибка при малом времени на часах.", fix: "Когда меньше 20 секунд, играй простой безопасный ход.", theme: "hangingPiece", href: "/puzzles?mode=themed" },
   convert: { title: "Не доведённый перевес", meaning: "Было явно лучше, примерно на три пешки, и перевес растаял.", fix: "В выигранной позиции меняй лишние фигуры и не открывай короля.", theme: "advantage", href: "/puzzles?mode=themed&theme=advantage" },
-  opening: { title: "Ошибки в дебюте", meaning: "Слабые ходы в первые 10 ходов.", fix: "Повтори итальянскую и не ходи одной фигурой дважды без причины.", theme: "opening", href: "/course" },
+  opening: { title: "Ошибки в дебюте", meaning: "Слабые ходы в первые 10 ходов.", fix: "Повтори итальянскую и не ходи одной фигурой дважды без причины.", theme: "opening", href: "/openings/italian" },
   middle: { title: "Ошибки в миттельшпиле", meaning: "Слабые ходы в середине партии.", fix: "Ищи висячие фигуры и вилки перед каждым ходом.", theme: "middlegame", href: "/puzzles?mode=themed" },
   end: { title: "Ошибки в окончании", meaning: "Слабые ходы, когда фигур уже мало.", fix: "Потренируй мат ферзём и ладьёй.", theme: "endgame", href: "/endgame" },
 };

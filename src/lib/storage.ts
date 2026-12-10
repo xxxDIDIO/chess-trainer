@@ -66,7 +66,7 @@ export function defaultState(): AppState {
     focusReport: null,
     focusGames: {},
     personalPuzzles: [],
-    course: { practiced: [] },
+    course: { practiced: [], lines: {} },
   };
 }
 
@@ -98,6 +98,23 @@ function normalizeDay(value: unknown): DayLog {
     ratingLogged: Boolean(day.ratingLogged),
     manual: day.manual && typeof day.manual === "object" ? { ...day.manual } : {},
   };
+}
+
+function normalizeCourse(raw: AppState["course"] | undefined): AppState["course"] {
+  const practiced = Array.isArray(raw?.practiced) ? raw.practiced.filter((id) => typeof id === "string") : [];
+  const lines: AppState["course"]["lines"] = {};
+  if (raw?.lines && typeof raw.lines === "object") {
+    for (const [key, value] of Object.entries(raw.lines)) {
+      if (!value || typeof value !== "object") continue;
+      lines[key] = {
+        studied: Boolean(value.studied),
+        cleanRuns: Math.max(0, Math.round(numberOr(value.cleanRuns, 0))),
+        cleanDays: Array.isArray(value.cleanDays) ? value.cleanDays.filter((day) => typeof day === "string").slice(-8) : [],
+        due: typeof value.due === "string" ? value.due : "",
+      };
+    }
+  }
+  return { practiced, lines };
 }
 
 function normalizeFocus(raw: FocusReport | null | undefined): FocusReport | null {
@@ -186,9 +203,7 @@ export function normalizeState(raw: unknown): AppState {
     focusReport: normalizeFocus(data.focusReport),
     focusGames: normalizeFocusGames(data.focusGames),
     personalPuzzles: normalizePuzzles(data.personalPuzzles),
-    course: {
-      practiced: Array.isArray(data.course?.practiced) ? data.course.practiced.filter((id) => typeof id === "string") : [],
-    },
+    course: normalizeCourse(data.course),
   };
 }
 

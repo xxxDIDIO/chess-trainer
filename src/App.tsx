@@ -5,7 +5,7 @@ import { TodayPage } from "./pages/TodayPage";
 import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { RushPage } from "./pages/RushPage";
 import { MatesPage } from "./pages/MatesPage";
-import { OpeningsPage } from "./pages/OpeningsPage";
+import { OpeningsSection } from "./pages/OpeningsHome";
 import { GamesPage } from "./pages/GamesPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { LessonPage, LessonsPage } from "./pages/LessonsPage";
@@ -30,7 +30,8 @@ export function App() {
             <Route path="/puzzles" element={<PuzzlesPage />} />
             <Route path="/rush" element={<RushPage />} />
             <Route path="/mates" element={<MatesPage />} />
-            <Route path="/openings" element={<OpeningsPage />} />
+            <Route path="/openings" element={<OpeningsSection />} />
+            <Route path="/openings/:courseId" element={<CoursePage />} />
             <Route path="/course" element={<CoursePage />} />
             <Route path="/focus" element={<FocusPage />} />
             <Route path="/focus/game" element={<FocusReviewPage />} />

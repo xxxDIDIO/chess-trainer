@@ -116,7 +116,17 @@ export type FocusReport = {
   list: { id: string; opening: string; you: "w" | "b"; accuracy: number; result: string }[];
 };
 
-export type CourseProgress = { practiced: string[] };
+export type LineRecord = {
+  studied: boolean;
+  cleanRuns: number;
+  cleanDays: string[];
+  due: string;
+};
+
+export type CourseProgress = {
+  practiced: string[];
+  lines: Record<string, LineRecord>;
+};
 
 export type AppState = {
   settings: Settings;
