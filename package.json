@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
+    "e2e": "playwright test",
     "puzzles:build": "python3 scripts/build-puzzles.py",
     "mates:build": "node scripts/generate-mates.mjs",
     "test:engine": "node scripts/test-stockfish.mjs"
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@netlify/vite-plugin": "^3.2.0",
+    "@playwright/test": "^1.58.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

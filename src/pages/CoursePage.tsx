@@ -11,7 +11,7 @@ import { celebrationFor, isDue, LINE_LABEL, lineView, markClean, markStudied, op
 import { ExplainCard } from "../components/ExplainCard";
 import { OpeningExplore } from "./OpeningExplore";
 import { MiniBoard } from "../components/MiniBoard";
-import { MODE_CARDS, chapterAction, chapterIdeas, completionActions, firstPlayableStep, nextChapterId, statusChange, stepText, type CompletionAction } from "../lib/coursestart";
+import { MODE_CARDS, chapterAction, chapterIdeas, completionActions, firstPlayableStep, listedMoves, memoryHintAfter, nextChapterId, secretMode, statusChange, stepText, type CompletionAction, type HintLevel } from "../lib/coursestart";
 
 type Mode = "learn" | "practice" | "odd" | "explore";
 
@@ -24,7 +24,7 @@ export function CoursePage() {
   const [mode, setMode] = useState<Mode>("learn");
   const [ply, setPly] = useState(0);
   const [wrong, setWrong] = useState("");
-  const [hint, setHint] = useState(false);
+  const [hintLevel, setHintLevel] = useState<HintLevel>(0);
   const [celebrate, setCelebrate] = useState<{ title: string; text: string; strong: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [reached, setReached] = useState(0);
@@ -37,9 +37,15 @@ export function CoursePage() {
 
   const fen = useMemo(() => (line ? fenAt(line, ply) : ""), [line, ply]);
   const move = line?.moves[ply];
-  const showGuide = move && move.actor === "you" && (mode === "learn" || hint || Boolean(wrong));
-  const guide = showGuide ? squares(fen, move.san) : null;
-  hintRef.current = hint;
+  const secret = secretMode(mode);
+  const target = move && move.actor === "you" ? squares(fen, move.san) : null;
+  const guide = target && mode === "learn"
+    ? target
+    : target && secret && hintLevel >= 1
+      ? { from: target.from, to: hintLevel >= 2 ? target.to : undefined }
+      : null;
+  hintRef.current = hintLevel > 0;
+  const pace = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fast") === "1" ? 20 : 480;
 
   const records = course?.lines.map((item) => readLine(state.course, course.id, item.id)) ?? [];
   const score = openingScore(records);
@@ -61,8 +67,9 @@ export function CoursePage() {
     setReached(0);
     setResult(null);
     setWrong("");
-    setHint(false);
+    setHintLevel(0);
     dirty.current = false;
+    hintRef.current = false;
     hold.current = false;
   }
 
@@ -98,7 +105,7 @@ export function CoursePage() {
     if (!playing || mode === "explore" || !line || hold.current) return;
     const step = line.moves[ply];
     if (!step || step.actor !== "opp") return;
-    const timer = window.setTimeout(() => advance(line, ply), 480);
+    const timer = window.setTimeout(() => advance(line, ply), pace);
     return () => window.clearTimeout(timer);
   }, [playing, mode, line, ply]);
 
@@ -113,14 +120,22 @@ export function CoursePage() {
     }
     if (played.san !== move.san) {
       dirty.current = true;
-      setWrong(`Нужен ход ${sanToRu(move.san)}.`);
-      setHint(true);
+      hintRef.current = true;
+      setWrong(secret ? "Неверно." : `Нужен ход ${sanToRu(move.san)}.`);
+      setHintLevel((level) => memoryHintAfter(level, "wrong"));
       return false;
     }
     setWrong("");
+    setHintLevel(0);
     hold.current = false;
     if (line) advance(line, ply);
     return true;
+  }
+
+  function askHint() {
+    dirty.current = true;
+    hintRef.current = true;
+    setHintLevel((level) => memoryHintAfter(level, "button"));
   }
 
   function jump(to: number) {
@@ -223,7 +238,7 @@ export function CoursePage() {
         </header>
         <div className="mode-grid" role="group" aria-label="Режим">
           {MODE_CARDS.map((card) => (
-            <button key={card.id} type="button" className={mode === card.id ? "mode-card active" : "mode-card"} onClick={() => setMode(card.id)}>
+            <button key={card.id} type="button" data-mode-choice={card.id} className={mode === card.id ? "mode-card active" : "mode-card"} onClick={() => setMode(card.id)}>
               <span className="mode-icon" aria-hidden="true">{card.icon}</span>
               <strong>{card.title}</strong>
               <small>{card.text}</small>
@@ -238,7 +253,7 @@ export function CoursePage() {
             const action = chapterAction(view, due);
             const preview = firstPlayableStep(item);
             return (
-              <button key={item.id} type="button" className="chapter-card" onClick={() => begin(item.id)}>
+              <button key={item.id} type="button" data-chapter={item.id} className="chapter-card" onClick={() => begin(item.id)}>
                 <MiniBoard fen={preview.fen} />
                 <span className="chapter-copy">
                   <span className="chap-num">Глава {index + 1}</span>
@@ -257,8 +272,8 @@ export function CoursePage() {
   }
 
   return (
-    <main className="board-layout">
-      <div className="board-stage">
+    <main className="board-layout" data-lesson="1" data-mode={mode} data-secret={secret ? "1" : "0"} data-ply={String(ply)} data-actor={move?.actor ?? "done"} data-hint={String(hintLevel)}>
+      <div className="board-stage" data-fen={fen} data-orientation={side}>
         <Board
           fen={fen}
           orientation={side}
@@ -277,9 +292,9 @@ export function CoursePage() {
           <button type="button" className="btn secondary" onClick={goForward} disabled={mode !== "learn" && ply >= reached}>Вперёд</button>
         </div>
         <ol className="move-list">
-          {line.moves.map((step, index) => (
-            <li key={`${step.san}-${index}`}>
-              <button type="button" className={index === ply ? "active" : ""} disabled={index > reached} onClick={() => jump(index)}>{sanToRu(step.san)}</button>
+          {listedMoves(line.moves.map((step, index) => ({ ...step, index })), ply, secret).map((step) => (
+            <li key={`${step.san}-${step.index}`}>
+              <button type="button" className={step.index === ply ? "active" : ""} disabled={step.index > reached} onClick={() => jump(step.index)}>{sanToRu(step.san)}</button>
             </li>
           ))}
         </ol>
@@ -295,12 +310,17 @@ export function CoursePage() {
               ))}
             </div>
           </section>
+        ) : secret ? (
+          <p className="lede">{move?.actor === "you" ? "Найди ход сам." : "Соперник ходит."}</p>
         ) : shown ? (
           <ExplainCard kind={shown.actor === "you" ? "plan" : "idea"} title={shown.actor === "you" ? "Твой ход" : oppName} text={stepText(shown, course.color)} moves={[shown.san]} />
         ) : null}
+        {!finished && secret && ply > 0 && line.moves[ply - 1] ? (
+          <ExplainCard kind="idea" title="Что это было" text={stepText(line.moves[ply - 1], course.color)} moves={[line.moves[ply - 1].san]} />
+        ) : null}
         {wrong && <p className="quiet warn">{wrong}</p>}
-        {mode !== "learn" && move?.actor === "you" && (
-          <button type="button" className="btn secondary" onClick={() => setHint(true)}>Подсказка</button>
+        {secret && move?.actor === "you" && (
+          <button type="button" className="btn secondary" onClick={askHint}>{hintLevel === 0 ? "Подсказка" : hintLevel === 1 ? "Показать ход" : "Ход показан"}</button>
         )}
       </aside>
       {celebrate && (

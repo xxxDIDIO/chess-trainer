@@ -177,7 +177,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     .join(" · ");
 
   return (
-    <main className="board-layout" data-puzzle-id={puzzle.id}>
+    <main className="board-layout" data-puzzle-id={puzzle.id} data-fen={fen}>
       <div className="board-stage">
         <Board
           fen={fen}

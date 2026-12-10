@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MiniBoard } from "../src/components/MiniBoard";
-import { MODE_CARDS, chapterAction, chapterCanStart, chapterIdeas, completionActions, firstPlayableStep, nextChapterId, stepText, type LessonMode } from "../src/lib/coursestart";
+import { MODE_CARDS, chapterAction, chapterCanStart, chapterIdeas, completionActions, firstPlayableStep, listedMoves, memoryHintAfter, nextChapterId, secretMode, stepText, type LessonMode } from "../src/lib/coursestart";
 import { OPENING_COURSES } from "../src/openings/catalog";
 
 describe("opening chapters start", () => {
@@ -36,6 +36,24 @@ describe("opening chapters start", () => {
       ["studied", "new"],
       [false, false],
     )).toBe("b");
+  });
+
+  it("resets a memory hint after the corrected move and hides the moves still ahead", () => {
+    let level = memoryHintAfter(0, "wrong");
+    expect(level).toBe(1);
+    level = memoryHintAfter(level, "button");
+    expect(level).toBe(2);
+    level = memoryHintAfter(level, "correct");
+    expect(level).toBe(0);
+    level = memoryHintAfter(0, "button");
+    expect(level).toBe(1);
+    level = memoryHintAfter(level, "correct");
+    expect(level).toBe(0);
+    const moves = [{ san: "e4" }, { san: "e5" }, { san: "Nf3" }];
+    expect(listedMoves(moves, 1, true).map((move) => move.san)).toEqual(["e4"]);
+    expect(listedMoves(moves, 1, true).map((move) => move.san)).not.toContain("Nf3");
+    expect(secretMode("practice")).toBe(true);
+    expect(secretMode("learn")).toBe(false);
   });
 
   it("offers completion actions for every chapter and mode", () => {

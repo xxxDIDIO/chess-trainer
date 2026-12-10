@@ -126,8 +126,8 @@ export function OpeningExplore({
   }
 
   return (
-    <main className="board-layout">
-      <div className="board-stage">
+    <main className="board-layout" data-lesson="1" data-mode="explore">
+      <div className="board-stage" data-fen={fen} data-orientation={orientation}>
         <Board fen={fen} orientation={orientation} interactive hint={arrow} onMove={onMove} />
       </div>
       <aside className="board-side">

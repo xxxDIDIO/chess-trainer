@@ -26,9 +26,12 @@ jobs:
         id: ver
         run: echo "version=$(date -u +%Y.%-m.%-d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-      - name: Install and build the site
+      - name: Install, test, and build the site
         run: |
           npm ci
+          npx playwright install --with-deps chromium
+          npm test
+          npm run e2e
           npm run build
           rm -rf server/dist
           mkdir -p server/dist

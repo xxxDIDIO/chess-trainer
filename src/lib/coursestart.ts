@@ -4,6 +4,22 @@ import { LINE_LABEL, type LineView } from "./courseprogress";
 import { sanToRu } from "./notation";
 
 export type LessonMode = "learn" | "practice" | "odd" | "explore";
+export type HintLevel = 0 | 1 | 2;
+
+/** Memory hint stays on the current move only. A correct play clears it. */
+export function memoryHintAfter(level: HintLevel, event: "wrong" | "button" | "correct"): HintLevel {
+  if (event === "correct") return 0;
+  if (event === "wrong") return level < 1 ? 1 : level;
+  return Math.min(2, level + 1) as HintLevel;
+}
+
+export function secretMode(mode: LessonMode): boolean {
+  return mode === "practice" || mode === "odd";
+}
+
+export function listedMoves<T extends { san: string }>(moves: T[], ply: number, secret: boolean): T[] {
+  return secret ? moves.slice(0, ply) : moves;
+}
 
 export type CompletionAction = {
   id: "memory" | "next" | "again" | "menu" | "odd" | "other";

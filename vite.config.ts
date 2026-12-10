@@ -12,7 +12,7 @@ const chessComProxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), netlify()],
+  plugins: [react(), ...(process.env.E2E ? [] : [netlify()])],
   server: {
     host: "127.0.0.1",
     port: 5173,
