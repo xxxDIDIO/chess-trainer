@@ -1,19 +1,34 @@
 import { useState } from "react";
 import { Chess } from "chess.js";
 import { Board } from "../components/Board";
-import { ENDGAMES, type EndgameDrill } from "../lib/endgame";
+import { ENDGAME_GROUPS, ENDGAME_LEVELS, ENDGAMES, type EndgameDrill, type EndgameGroup, type EndgameLevel } from "../lib/endgame";
 import { getEngine } from "../lib/engine";
 import { playUci } from "../lib/notation";
 
 export function EndgamePage() {
+  const [group, setGroup] = useState<"all" | EndgameGroup>("all");
+  const [level, setLevel] = useState<"all" | EndgameLevel>("all");
   const [drill, setDrill] = useState<EndgameDrill>(ENDGAMES[0]);
   const [fen, setFen] = useState(ENDGAMES[0].fen);
   const [note, setNote] = useState(ENDGAMES[0].hint);
+  const shown = ENDGAMES.filter((item) => (group === "all" || item.group === group) && (level === "all" || item.level === level));
 
   function choose(next: EndgameDrill) {
     setDrill(next);
     setFen(next.fen);
     setNote(next.hint);
+  }
+
+  function filterGroup(next: "all" | EndgameGroup) {
+    setGroup(next);
+    const list = ENDGAMES.filter((item) => (next === "all" || item.group === next) && (level === "all" || item.level === level));
+    if (!list.some((item) => item.id === drill.id) && list[0]) choose(list[0]);
+  }
+
+  function filterLevel(next: "all" | EndgameLevel) {
+    setLevel(next);
+    const list = ENDGAMES.filter((item) => (group === "all" || item.group === group) && (next === "all" || item.level === next));
+    if (!list.some((item) => item.id === drill.id) && list[0]) choose(list[0]);
   }
 
   async function onMove(from: string, to: string, promotion?: string) {
@@ -61,14 +76,24 @@ export function EndgamePage() {
       </div>
       <aside className="board-side">
         <h1>Окончания</h1>
+        <div className="chips" role="group" aria-label="Фигуры">
+          {ENDGAME_GROUPS.map((item) => (
+            <button key={item.id} type="button" className={item.id === group ? "active" : ""} onClick={() => filterGroup(item.id)}>{item.label}</button>
+          ))}
+        </div>
+        <div className="chips" role="group" aria-label="Сложность">
+          {ENDGAME_LEVELS.map((item) => (
+            <button key={item.id} type="button" className={item.id === level ? "active" : ""} onClick={() => filterLevel(item.id)}>{item.label}</button>
+          ))}
+        </div>
         <div className="chips">
-          {ENDGAMES.map((item) => (
+          {shown.map((item) => (
             <button key={item.id} type="button" className={item.id === drill.id ? "active" : ""} onClick={() => choose(item)}>{item.title}</button>
           ))}
         </div>
         <p>{note}</p>
         <button type="button" className="btn ghost" onClick={() => choose(drill)}>Сначала</button>
-        <p className="quiet">Компьютер отвечает коротким поиском.</p>
+        <p className="quiet">Компьютер отвечает коротким поиском. Ты играешь белыми.</p>
       </aside>
     </main>
   );

@@ -667,7 +667,11 @@ iframe#nl-badge-frame { z-index: 3 !important; pointer-events: none; }
   font-weight: 700;
 }
 
-.vision-grid { display: grid; grid-template-columns: repeat(8, minmax(36px, 1fr)); gap: 4px; max-width: 420px; }
+.vision-frame { display: grid; grid-template-columns: 1.4rem minmax(0, 420px); gap: 4px; max-width: 460px; align-items: stretch; }
+.vision-ranks, .vision-files { color: var(--muted); font-size: 0.75rem; }
+.vision-ranks { display: grid; grid-template-rows: repeat(8, minmax(36px, 1fr)); align-items: center; justify-items: center; }
+.vision-files { display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; margin-top: 4px; }
+.vision-grid { display: grid; grid-template-columns: repeat(8, minmax(36px, 1fr)); gap: 4px; }
 .vision-grid button { min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; }
 .vision-grid button.active { background: var(--green); color: var(--on-accent); }
 .bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
@@ -675,6 +679,12 @@ iframe#nl-badge-frame { z-index: 3 !important; pointer-events: none; }
 .bar-col span { width: 100%; background: var(--green); border-radius: 6px 6px 0 0; }
 .lesson-board { width: min(100%, 420px); }
 .avatar { width: 72px; height: 72px; object-fit: cover; border-radius: 16px; }
+.celebrate-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); }
+.celebrate-card { position: relative; z-index: 2; background: var(--surface); color: var(--ink); padding: 22px; border-radius: 16px; max-width: 320px; text-align: center; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: confetti-fall 1.15s ease-in forwards; }
+@keyframes confetti-fall { to { transform: translateY(100vh) rotate(220deg); opacity: 0.15; } }
+.action-row .btn.active { box-shadow: inset 0 0 0 2px var(--green); }
 .update-banner { background: #c2410c; color: #fff; text-align: center; padding: 10px 14px; font-weight: 700; }
 .side-version, .app-version { color: var(--muted); font-size: 0.82rem; }
 .side-version { margin: 8px 8px 0; }

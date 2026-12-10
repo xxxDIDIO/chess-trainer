@@ -43,6 +43,7 @@ export function defaultSettings(): Settings {
     boardTheme: "green",
     pieceSet: DEFAULT_PIECE_SET,
     sound: true,
+    reduceMotion: false,
     volume: 0.8,
     premove: true,
     dailyGoal: 15,
@@ -181,6 +182,7 @@ export function normalizeState(raw: unknown): AppState {
       // "spatial" was the short-lived default. Anyone who still has it saved gets the classic set.
       pieceSet: isPieceSet(settings.pieceSet) ? settings.pieceSet : DEFAULT_PIECE_SET,
       sound: settings.sound !== false,
+      reduceMotion: settings.reduceMotion === true,
       volume: Math.max(0, Math.min(1, numberOr(settings.volume, 0.8))),
       premove: settings.premove !== false,
       dailyGoal: Math.max(5, Math.min(100, Math.round(numberOr(settings.dailyGoal, 15)))),

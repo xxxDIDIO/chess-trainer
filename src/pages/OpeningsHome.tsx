@@ -27,7 +27,7 @@ export function OpeningsHome() {
             <Link key={course.id} to={`/openings/${course.id}`} className="lesson-card">
               <strong>{score.done ? "✓ " : ""}{course.title}</strong>
               <span>{score.percent}% · закреплено {score.firm} из {course.lines.length}</span>
-              <p>{due > 0 ? `Повторить: ${due}` : "Белыми. От идей до типичных ловушек."}</p>
+              <p>{due > 0 ? `Повторить: ${due}` : course.color === "b" ? "Чёрными. От установки до типичных ошибок." : "Белыми. От идей до типичных ловушек."}</p>
             </Link>
           );
         })}

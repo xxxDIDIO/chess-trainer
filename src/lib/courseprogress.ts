@@ -34,6 +34,14 @@ export function readLine(course: CourseProgress, courseId: string, lineId: strin
   return emptyLine();
 }
 
+export function celebrationFor(before: LineView, after: LineView): { title: string; text: string; strong: boolean } | null {
+  if (before === after) return null;
+  if (after === "mastered") return { title: "Освоено", text: "Три чистых дня. Эта ветка твоя.", strong: true };
+  if (after === "firm") return { title: "Закреплено", text: "Чисто по памяти. Повтори через день.", strong: true };
+  if (after === "studied" && before === "new") return { title: "Изучено", text: "Линия пройдена. Теперь попробуй по памяти.", strong: false };
+  return null;
+}
+
 export function lineView(record: LineRecord): LineView {
   if (record.cleanDays.length >= 3) return "mastered";
   if (record.cleanRuns >= 1) return "firm";

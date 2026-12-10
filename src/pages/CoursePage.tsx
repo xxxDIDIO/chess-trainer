@@ -3,12 +3,13 @@ import { Link, useParams } from "react-router-dom";
 import { Chess } from "chess.js";
 import { useApp } from "../state";
 import { Board } from "../components/Board";
+import { Celebrate, motionReduced } from "../components/Celebrate";
 import { courseById } from "../openings/catalog";
 import type { CourseLine, CourseMove } from "../openings/italian";
 import { sanToRu } from "../lib/notation";
-import { isDue, LINE_LABEL, lineView, markClean, markStudied, openingScore, readLine, writeLine } from "../lib/courseprogress";
+import { celebrationFor, isDue, LINE_LABEL, lineView, markClean, markStudied, openingScore, readLine, writeLine } from "../lib/courseprogress";
 
-type Mode = "learn" | "practice";
+type Mode = "learn" | "practice" | "odd";
 
 export function CoursePage() {
   const { courseId = "italian" } = useParams();
@@ -19,13 +20,16 @@ export function CoursePage() {
   const [ply, setPly] = useState(0);
   const [wrong, setWrong] = useState("");
   const [hint, setHint] = useState(false);
+  const [celebrate, setCelebrate] = useState<{ title: string; text: string; strong: boolean } | null>(null);
   const dirty = useRef(false);
   const reply = useRef<number | null>(null);
-  const line = course?.lines.find((item) => item.id === lineId) ?? course?.lines[0];
+  const pool = mode === "odd" ? course?.deviations ?? [] : course?.lines ?? [];
+  const line = pool.find((item) => item.id === lineId) ?? pool[0];
 
   const fen = useMemo(() => (line ? fenAt(line, ply) : ""), [line, ply]);
   const move = line?.moves[ply];
-  const guide = move && move.actor === "you" && (mode === "learn" || hint || Boolean(wrong)) ? squares(fen, move.san) : null;
+  const showGuide = move && move.actor === "you" && (mode === "learn" || hint || Boolean(wrong));
+  const guide = showGuide ? squares(fen, move.san) : null;
 
   if (!course || !line) {
     return <main className="page"><p>Такого дебюта нет.</p><Link to="/openings">К дебютам</Link></main>;
@@ -33,10 +37,20 @@ export function CoursePage() {
 
   const records = course.lines.map((item) => readLine(state.course, course.id, item.id));
   const score = openingScore(records);
+  const devRecords = course.deviations.map((item) => readLine(state.course, course.id, item.id));
+  const devScore = openingScore(devRecords);
+  const side = course.color === "b" ? "black" : "white";
 
   function restart(next = line?.id ?? "", nextMode = mode) {
     if (reply.current != null) window.clearTimeout(reply.current);
-    setLineId(next);
+    const list = nextMode === "odd" ? course?.deviations ?? [] : course?.lines ?? [];
+    let id = list.some((item) => item.id === next) ? next : list[0]?.id ?? "";
+    if (nextMode === "odd" && next === "" && course) {
+      const open = course.deviations.filter((item) => lineView(readLine(state.course, course.id, item.id)) !== "mastered");
+      const source = open.length > 0 ? open : course.deviations;
+      id = source[Math.floor(Math.random() * source.length)]?.id ?? id;
+    }
+    setLineId(id);
     setMode(nextMode);
     setPly(0);
     setWrong("");
@@ -46,11 +60,16 @@ export function CoursePage() {
 
   function finish(current: CourseLine, clean: boolean) {
     if (!course) return;
+    const memory = clean && (mode === "practice" || mode === "odd");
+    const prev = readLine(state.course, course.id, current.id);
+    const preview = memory ? markClean(prev, today) : markStudied(prev);
+    const prize = celebrationFor(lineView(prev), lineView(preview));
     update((app) => {
-      const prev = readLine(app.course, course.id, current.id);
-      const next = clean && mode === "practice" ? markClean(prev, today) : markStudied(prev);
+      const latest = readLine(app.course, course.id, current.id);
+      const next = memory ? markClean(latest, today) : markStudied(latest);
       return { ...app, course: writeLine(app.course, course.id, current.id, next) };
     });
+    if (prize) setCelebrate(prize);
   }
 
   function advance(current: CourseLine, at: number) {
@@ -87,12 +106,15 @@ export function CoursePage() {
     return true;
   }
 
+  const oppName = course.color === "b" ? "Ответ белых." : "Ответ чёрных.";
+  const list = mode === "odd" ? course.deviations : course.lines;
+
   return (
     <main className="board-layout">
       <div className="board-stage">
         <Board
           fen={fen}
-          orientation="white"
+          orientation={side}
           interactive={Boolean(move && move.actor === "you")}
           hint={guide}
           onMove={onMove}
@@ -105,15 +127,23 @@ export function CoursePage() {
         <div className="segmented">
           <button type="button" className={mode === "learn" ? "active" : ""} onClick={() => restart(line.id, "learn")}>Объяснение</button>
           <button type="button" className={mode === "practice" ? "active" : ""} onClick={() => restart(line.id, "practice")}>По памяти</button>
+          <button type="button" className={mode === "odd" ? "active" : ""} onClick={() => restart("", "odd")}>Нестандартные</button>
         </div>
+        {mode === "odd" ? (
+          <>
+            <h2>Что делать, если соперник сыграл…</h2>
+            <p className="quiet">Освоено {devScore.firm} из {course.deviations.length}. Стрелка — после ошибки или по кнопке.</p>
+            <button type="button" className="btn secondary" onClick={() => restart("", "odd")}>Другой ответ</button>
+          </>
+        ) : null}
         <ul className="plain-list">
-          {course.lines.map((item) => {
+          {list.map((item) => {
             const record = readLine(state.course, course.id, item.id);
             const view = lineView(record);
             const due = isDue(record, today);
             return (
               <li key={item.id}>
-                <button type="button" onClick={() => restart(item.id)}>
+                <button type="button" onClick={() => restart(item.id, mode)}>
                   {(view === "firm" || view === "mastered") ? "✓ " : ""}{item.title}
                 </button>
                 <span className="quiet">{LINE_LABEL[view]}{due ? " · повторить" : ""}</span>
@@ -123,12 +153,21 @@ export function CoursePage() {
         </ul>
         <h2>{line.title}</h2>
         <p>{line.blurb}</p>
-        {move ? <p className="lede">{move.actor === "you" ? "Твой ход." : "Ответ чёрных."} {move.say}</p> : <p className="lede">Линия пройдена. {mode === "practice" && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
+        {move ? <p className="lede">{move.actor === "you" ? "Твой ход." : oppName} {move.say}</p> : <p className="lede">Линия пройдена. {(mode === "practice" || mode === "odd") && !dirty.current && !hint ? "Чисто, это засчитано." : "Можно ещё раз по памяти."}</p>}
         {wrong && <p className="quiet warn">{wrong}</p>}
-        {mode === "practice" && move?.actor === "you" && (
+        {mode !== "learn" && move?.actor === "you" && (
           <button type="button" className="btn secondary" onClick={() => setHint(true)}>Подсказка</button>
         )}
       </aside>
+      {celebrate && (
+        <Celebrate
+          title={celebrate.title}
+          text={celebrate.text}
+          strong={celebrate.strong}
+          reduce={motionReduced(state.settings.reduceMotion)}
+          onClose={() => setCelebrate(null)}
+        />
+      )}
     </main>
   );
 }

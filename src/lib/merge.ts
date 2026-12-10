@@ -114,6 +114,7 @@ export function mergeAppState(local: AppState, remote: AppState | null): AppStat
       boardTheme: preferEdited(local.settings, remote.settings, "boardTheme"),
       pieceSet: preferEdited(local.settings, remote.settings, "pieceSet"),
       sound: preferEdited(local.settings, remote.settings, "sound"),
+      reduceMotion: preferEdited(local.settings, remote.settings, "reduceMotion"),
       volume: preferEdited(local.settings, remote.settings, "volume"),
       premove: preferEdited(local.settings, remote.settings, "premove"),
       dailyGoal: preferEdited(local.settings, remote.settings, "dailyGoal"),

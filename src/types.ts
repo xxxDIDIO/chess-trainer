@@ -57,6 +57,7 @@ export type Settings = {
   boardTheme: "green" | "brown" | "blue" | "wood";
   pieceSet: "cburnett" | "kiwen-suwi" | "chessnut";
   sound: boolean;
+  reduceMotion: boolean;
   volume: number;
   premove: boolean;
   dailyGoal: number;

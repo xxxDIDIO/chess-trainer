@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDue, lineView, markClean, markStudied, openingScore, readLine } from "../src/lib/courseprogress";
+import { celebrationFor, isDue, lineView, markClean, markStudied, openingScore, readLine } from "../src/lib/courseprogress";
 import { defaultState, normalizeState } from "../src/lib/storage";
 import { mergeAppState } from "../src/lib/merge";
 
@@ -15,6 +15,10 @@ describe("opening progress", () => {
     const day2 = markClean(day1, "2026-12-03");
     const day3 = markClean(day2, "2026-12-08");
     expect(lineView(day3)).toBe("mastered");
+    expect(celebrationFor("new", "studied")?.title).toBe("Изучено");
+    expect(celebrationFor("studied", "firm")?.title).toBe("Закреплено");
+    expect(celebrationFor("firm", "mastered")?.strong).toBe(true);
+    expect(celebrationFor("firm", "firm")).toBeNull();
     expect(day3.due).toBe("2026-12-15");
     expect(isDue(day1, "2026-12-02")).toBe(true);
     expect(isDue(day1, "2026-12-01")).toBe(false);

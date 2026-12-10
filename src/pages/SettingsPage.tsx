@@ -83,6 +83,9 @@ export function SettingsPage() {
           <input type="checkbox" checked={state.settings.sound} onChange={(event) => update((current) => patchSettings(current, { sound: event.target.checked }))} /> Звуки
         </label>
         <label>
+          <input type="checkbox" checked={state.settings.reduceMotion} onChange={(event) => update((current) => patchSettings(current, { reduceMotion: event.target.checked }))} /> Меньше анимации
+        </label>
+        <label>
           Громкость
           <input type="range" min={0} max={1} step={0.05} value={state.settings.volume} onChange={(event) => update((current) => patchSettings(current, { volume: Number(event.target.value) }))} />
         </label>

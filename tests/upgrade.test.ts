@@ -6,17 +6,21 @@ import { whyBest } from "../src/lib/explain";
 import { glickoLite } from "../src/lib/glicko";
 import { scheduleReview } from "../src/lib/srs";
 import { analyzeGames } from "../src/lib/weakspots";
-import { knightAttacks } from "../src/lib/vision";
-import { ITALIAN } from "../src/openings/italian";
+import { boardSquares, knightAttacks } from "../src/lib/vision";
+import { OPENING_COURSES } from "../src/openings/catalog";
 import { defaultState } from "../src/lib/storage";
 
 describe("upgrade", () => {
-  it("plays every Italian line with legal moves", () => {
-    for (const line of ITALIAN.lines) {
-      const chess = new Chess();
-      for (const move of line.moves) {
-        const played = chess.move(move.san);
-        expect(played, `${line.id} ${move.san}`).toBeTruthy();
+  it("plays every opening line and sideline with legal moves", () => {
+    for (const course of OPENING_COURSES) {
+      expect(course.deviations.length).toBeGreaterThan(0);
+      for (const line of [...course.lines, ...course.deviations]) {
+        const chess = new Chess();
+        for (const move of line.moves) {
+          const played = chess.move(move.san);
+          expect(played, `${course.id} ${line.id} ${move.san}`).toBeTruthy();
+          expect(played.color).toBe(move.actor === "you" ? course.color : course.color === "w" ? "b" : "w");
+        }
       }
     }
   });
@@ -43,8 +47,18 @@ describe("upgrade", () => {
 
   it("loads endgame drills and explains a theme", () => {
     for (const drill of ENDGAMES) {
-      expect(new Chess(drill.fen).turn()).toBe("w");
+      const chess = new Chess(drill.fen);
+      expect(chess.turn(), drill.id).toBe("w");
+      expect(chess.isCheck(), drill.id).toBe(false);
+      expect(chess.isGameOver(), drill.id).toBe(false);
     }
+    expect(boardSquares("w").slice(0, 8)).toEqual(["a8", "b8", "c8", "d8", "e8", "f8", "g8", "h8"]);
+    expect(boardSquares("w").slice(56)).toEqual(["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1"]);
+    expect(boardSquares("w")[36]).toBe("e4");
+    expect(boardSquares("b")[0]).toBe("h1");
+    expect(boardSquares("b")[7]).toBe("a1");
+    expect(boardSquares("b")[56]).toBe("h8");
+    expect(boardSquares("b")[63]).toBe("a8");
     expect(whyBest(["fork"])).toMatch(/две/);
     const state = defaultState();
     state.settings.puzzleRating = 800;

@@ -11,27 +11,61 @@ import { toast } from "../toast";
 
 type Preset = "random" | "mate" | "trap";
 
+const FILTER_KEY = "egor-chess-mate-filter";
+
+function remembered(params: URLSearchParams): { kind: MateKind; preset: Preset } {
+  let kind: MateKind = "queen";
+  let preset: Preset = "random";
+  try {
+    const [savedKind, savedPreset] = (localStorage.getItem(FILTER_KEY) ?? "").split(":");
+    if (savedKind === "rook") kind = "rook";
+    if (savedPreset === "mate" || savedPreset === "trap") preset = savedPreset;
+  } catch {
+    /* storage can be blocked */
+  }
+  if (params.get("kind") === "rook") kind = "rook";
+  const url = params.get("preset");
+  if (url === "mate" || url === "trap" || url === "random") preset = url;
+  return { kind, preset };
+}
+
+function chooseFen(kind: MateKind, preset: Preset, used: Set<string>): string {
+  if (preset === "mate") return MATE_PRESETS[kind].mate;
+  if (preset === "trap") return MATE_PRESETS[kind].trap;
+  const pool = fensFor(kind);
+  const fresh = pool.filter((item) => !used.has(item));
+  const source = fresh.length > 0 ? fresh : pool;
+  const fenNext = source[Math.floor(Math.random() * source.length)] ?? pool[0];
+  if (fresh.length === 0) used.clear();
+  used.add(fenNext);
+  return fenNext;
+}
+
+function presetMessage(preset: Preset): string {
+  return preset === "trap" ? "Здесь есть и мат, и пат. Проверь, останется ли у короля клетка." : "Твой ход. Не отдавай фигуру и не ставь пат.";
+}
+
 export function MatesPage() {
   const { state, today, update } = useApp();
   const [params] = useSearchParams();
-  const [kind, setKind] = useState<MateKind>(params.get("kind") === "rook" ? "rook" : "queen");
-  const [fen, setFen] = useState<string | null>(null);
+  const boot = useRef(remembered(params));
+  const used = useRef<Set<string>>(new Set());
+  const opening = useRef(chooseFen(boot.current.kind, boot.current.preset, used.current));
+  const [kind, setKind] = useState<MateKind>(boot.current.kind);
+  const [preset, setPreset] = useState<Preset>(boot.current.preset);
+  const [fen, setFen] = useState<string>(opening.current);
   const [moves, setMoves] = useState(0);
   const [thinking, setThinking] = useState(false);
-  const [message, setMessage] = useState("Выбери позицию. Ты играешь сильной стороной, движок — одиноким королём.");
+  const [message, setMessage] = useState(presetMessage(boot.current.preset));
   const [tone, setTone] = useState<"" | "good" | "bad">("");
   const [over, setOver] = useState(false);
   const [engineState, setEngineState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const chessRef = useRef(new Chess());
+  const chessRef = useRef(new Chess(opening.current));
   const token = useRef(0);
-  const used = useRef<Set<string>>(new Set());
-  const booted = useRef(false);
 
   useEffect(() => {
-    const preset = params.get("preset");
-    const initial = params.get("kind") === "rook" ? "rook" : "queen";
-    if (preset === "trap" || preset === "mate") start(initial, preset);
-    // deep link only on open
+    void ensureEngine();
+    // load the engine once, the position is already on the board
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -47,29 +81,24 @@ export function MatesPage() {
     }
   }
 
-  function start(nextKind: MateKind, preset: Preset) {
+  function start(nextKind: MateKind, nextPreset: Preset) {
     token.current += 1;
     setKind(nextKind);
-    const pool = fensFor(nextKind);
-    let fenNext = preset === "mate" ? MATE_PRESETS[nextKind].mate : preset === "trap" ? MATE_PRESETS[nextKind].trap : "";
-    if (preset === "random") {
-      const fresh = pool.filter((item) => !used.current.has(item));
-      const source = fresh.length > 0 ? fresh : pool;
-      fenNext = source[Math.floor(Math.random() * source.length)];
-      if (fresh.length === 0) used.current.clear();
-      used.current.add(fenNext);
+    setPreset(nextPreset);
+    try {
+      localStorage.setItem(FILTER_KEY, `${nextKind}:${nextPreset}`);
+    } catch {
+      /* ignore */
     }
+    const fenNext = chooseFen(nextKind, nextPreset, used.current);
     chessRef.current = new Chess(fenNext);
     setFen(fenNext);
     setMoves(0);
     setOver(false);
     setThinking(false);
     setTone("");
-    setMessage(preset === "trap" ? "Здесь есть и мат, и пат. Проверь, останется ли у короля клетка." : "Твой ход. Не отдавай фигуру и не ставь пат.");
-    if (!booted.current) {
-      booted.current = true;
-      void ensureEngine();
-    }
+    setMessage(presetMessage(nextPreset));
+    void ensureEngine();
   }
 
   function settle(outcome: MateOutcome, plyCount: number) {
@@ -159,17 +188,17 @@ export function MatesPage() {
       <h1>Маты</h1>
       <p className="quiet">Ферзь {queen} из {state.settings.targets.mateQueen} · ладья {rook} из {state.settings.targets.mateRook}. Пат не считается.</p>
       <div className="segmented">
-        <button type="button" className={kind === "queen" ? "active" : ""} onClick={() => setKind("queen")}>Ферзь</button>
-        <button type="button" className={kind === "rook" ? "active" : ""} onClick={() => setKind("rook")}>Ладья</button>
+        <button type="button" className={kind === "queen" ? "active" : ""} onClick={() => start("queen", preset)}>Ферзь</button>
+        <button type="button" className={kind === "rook" ? "active" : ""} onClick={() => start("rook", preset)}>Ладья</button>
       </div>
-      <div className="action-row">
-        <button type="button" className="btn" onClick={() => start(kind, "random")}>Случайная</button>
-        <button type="button" className="btn secondary" onClick={() => start(kind, "mate")}>Мат в 1</button>
-        <button type="button" className="btn secondary" onClick={() => start(kind, "trap")}>Ловушка на пат</button>
+      <div className="chips" role="group" aria-label="Позиция">
+        <button type="button" className={preset === "random" ? "active" : ""} onClick={() => start(kind, "random")}>Случайная</button>
+        <button type="button" className={preset === "mate" ? "active" : ""} onClick={() => start(kind, "mate")}>Мат в 1 ход</button>
+        <button type="button" className={preset === "trap" ? "active" : ""} onClick={() => start(kind, "trap")}>Ловушка на пат</button>
       </div>
       <p className={`status ${tone === "good" ? "ok" : ""} ${tone === "bad" ? "bad" : ""}`} role="status">{message}</p>
       <div className="stat-row">
-        <span>{fen ? `Твои ходы: ${moves}` : "Позиция не выбрана"}</span>
+        <span>Твои ходы: {moves}</span>
         <span>
           {over && "Партия закончена"}
           {!over && engineState === "loading" && "Загружаю Stockfish…"}

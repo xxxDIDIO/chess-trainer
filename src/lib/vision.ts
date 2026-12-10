@@ -35,3 +35,18 @@ export function knightAttacks(square: string): string[] {
 export function randomSquare(rand = Math.random): string {
   return squareName(Math.floor(rand() * 8), Math.floor(rand() * 8));
 }
+
+/** Squares in board order: rank 8 on top for White, rank 1 on top for Black. Files run left to right from that side. */
+export function boardSquares(side: "w" | "b"): string[] {
+  const files = side === "w" ? [..."abcdefgh"] : [..."hgfedcba"];
+  const ranks = side === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
+  return ranks.flatMap((rank) => files.map((file) => `${file}${rank}`));
+}
+
+export function boardFiles(side: "w" | "b"): string[] {
+  return side === "w" ? [..."abcdefgh"] : [..."hgfedcba"];
+}
+
+export function boardRanks(side: "w" | "b"): number[] {
+  return side === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
+}
