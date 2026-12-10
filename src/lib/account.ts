@@ -1,38 +1,49 @@
-import { AuthError, MissingIdentityError, getUser, handleAuthCallback, login, logout, requestPasswordRecovery, signup, updateUser, type User } from "@netlify/identity";
 import type { AppState } from "../types";
 import { mergeAppState, stateForServer } from "./merge";
 import { normalizeState } from "./storage";
 
 export type AccountUser = { id: string; email?: string };
 
-export function toAccountUser(user: User | null): AccountUser | null {
-  if (!user) return null;
-  return { id: user.id, email: user.email };
+async function errorText(response: Response): Promise<string> {
+  try {
+    const data = await response.json();
+    if (data && typeof data.error === "string" && data.error) return data.error;
+  } catch {
+    /* the body was not JSON */
+  }
+  return "Не получилось. Попробуй ещё раз.";
+}
+
+async function postAccount(path: string, body: unknown): Promise<AccountUser> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Нет связи с программой. Запусти «Запустить.bat» и открой сайт из чёрного окна.");
+  }
+  if (!response.ok) throw new Error(await errorText(response));
+  return response.json();
 }
 
 export async function readSession(): Promise<AccountUser | null> {
   try {
-    const callback = await handleAuthCallback();
-    if (callback?.type === "recovery") {
-      sessionStorage.setItem("egor-set-password", "1");
-      if (location.pathname !== "/login") location.assign("/login");
-    }
-  } catch {
-    /* no token in the address, or Identity is not enabled yet */
-  }
-  try {
-    return toAccountUser(await getUser());
+    const response = await fetch("/api/me", { credentials: "include" });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data || typeof data.id !== "string") return null;
+    return { id: data.id, email: typeof data.email === "string" ? data.email : undefined };
   } catch {
     return null;
   }
 }
 
-async function authed(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(path, { ...init, credentials: "include" });
-}
-
 export async function pullAccountState(): Promise<AppState | null> {
-  const response = await authed("/api/state");
+  const response = await fetch("/api/state", { credentials: "include" });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(String(response.status));
   const data = await response.json();
@@ -41,8 +52,9 @@ export async function pullAccountState(): Promise<AppState | null> {
 }
 
 export async function pushAccountState(state: AppState): Promise<void> {
-  const response = await authed("/api/state", {
+  const response = await fetch("/api/state", {
     method: "PUT",
+    credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(stateForServer(state)),
   });
@@ -50,36 +62,40 @@ export async function pushAccountState(state: AppState): Promise<void> {
 }
 
 export async function signIn(email: string, password: string): Promise<AccountUser> {
-  return toAccountUser(await login(email, password))!;
+  return postAccount("/api/login", { email, password });
 }
 
 export async function signUp(email: string, password: string): Promise<{ user: AccountUser; active: boolean }> {
-  const created = await signup(email, password);
-  const session = await getUser();
-  return { user: toAccountUser(created)!, active: session !== null };
+  const user = await postAccount("/api/signup", { email, password });
+  return { user, active: true };
 }
 
 export function authErrorText(error: unknown): string {
-  if (error instanceof MissingIdentityError) {
-    return "Вход ещё не включён. В Netlify открой Identity и нажми Enable Identity.";
-  }
-  if (error instanceof AuthError && (error.status === 400 || error.status === 401 || error.status === 422)) {
-    return "Почта или пароль не подошли. Если только что регистрировался, сначала открой письмо и подтверди адрес.";
-  }
+  if (error instanceof Error && error.message) return error.message;
   return "Не получилось. Попробуй ещё раз.";
 }
 
 export async function signOut(): Promise<void> {
-  await logout();
+  try {
+    await fetch("/api/logout", { method: "POST", credentials: "include" });
+  } catch {
+    /* the screen still returns to the local trainer */
+  }
 }
 
-export async function sendPasswordReset(email: string): Promise<void> {
-  await requestPasswordRecovery(email);
-}
-
-export async function setNewPassword(password: string): Promise<void> {
-  await updateUser({ password });
-  sessionStorage.removeItem("egor-set-password");
+export async function changePassword(password: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch("/api/password", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+  } catch {
+    throw new Error("Нет связи с программой. Запусти «Запустить.bat» и открой сайт из чёрного окна.");
+  }
+  if (!response.ok) throw new Error(await errorText(response));
 }
 
 export function adoptRemote(local: AppState, remote: AppState | null): AppState {
