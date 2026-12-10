@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { subscribeFocus, type FocusProgress } from "../lib/focusjob";
 import { NavLink, useLocation } from "react-router-dom";
 import { useApp } from "../state";
 import { currentStreak, displayName } from "../lib/plan";
@@ -33,12 +34,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
+  const [job, setJob] = useState<FocusProgress>({ running: false, done: 0, total: 0, label: "" });
   const moreLinks = [...MORE, user ? { to: "/profile", label: "Профиль" } : { to: "/login", label: "Войти" }];
   const lesson = suggestLesson(state, today);
   const streak = currentStreak(state.days, today, state.settings.targets, lesson.lesson);
   const moreActive = moreLinks.some((item) => location.pathname.startsWith(item.to));
   soundPrefs.enabled = state.settings.sound;
   soundPrefs.volume = state.settings.volume;
+
+  useEffect(() => subscribeFocus(setJob), []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.settings.appearance;
@@ -112,6 +116,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <strong>Тренировка</strong>
           <span className="pill">{streakText}</span>
         </header>
+        {job.running && (
+          <div className="job-bar" role="status">
+            <span style={{ width: `${job.total ? Math.round((job.done / job.total) * 100) : 0}%` }} />
+            <small>{job.label}: {job.done} из {job.total}</small>
+          </div>
+        )}
         <div id="content">{children}</div>
       </div>
       <nav className="tabbar">

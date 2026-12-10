@@ -1,3 +1,4 @@
+import type { FocusGame, FocusReport } from "../types";
 import { Chess, type Square } from "chess.js";
 import { moveAccuracy, whiteEvalToCp, winPercent, type Mark } from "./analysis";
 
@@ -341,3 +342,86 @@ export function scoreMove(beforeWhiteCp: number, afterWhiteCp: number, you: "w" 
 }
 
 export { whiteEvalToCp };
+
+const PHASE_KEYS = new Set<WeakKey>(["opening", "middle", "end"]);
+const TACTIC = new Set<WeakKey>(["hanging", "free", "fork", "pin", "mate", "allow", "backrank"]);
+
+export function idsToAnalyze(ids: string[], known: Record<string, { id: string }>): string[] {
+  return ids.filter((id) => id && !known[id]);
+}
+
+export function personalPuzzle(gameId: string, move: { ply: number; fen: string; best: string; tags: string[]; mark: string }): { id: string; fen: string; moves: string[]; rating: number; themes: string[]; userFirst: true } | null {
+  if (!move.best || move.best === "(none)" || move.best.length < 4) return null;
+  if (move.mark !== "blunder" && move.mark !== "mistake" && !move.tags.some((tag) => TACTIC.has(tag as WeakKey))) return null;
+  const themes = move.tags.map((tag) => WEAK_TEXT[tag as WeakKey]?.theme).filter((theme) => theme && !["opening", "endgame", "middlegame", "advantage"].includes(theme));
+  return {
+    id: `own:${gameId}:${move.ply}`,
+    fen: move.fen,
+    moves: [move.best],
+    rating: 700,
+    themes: themes.length ? themes : ["hangingPiece"],
+    userFirst: true,
+  };
+}
+
+export function collectPersonal(games: { id: string; moves: { ply: number; fen: string; best: string; tags: string[]; mark: string }[] }[]) {
+  const out = [];
+  for (const game of games) {
+    for (const move of game.moves) {
+      const puzzle = personalPuzzle(game.id, move);
+      if (puzzle) out.push(puzzle);
+    }
+  }
+  return out.slice(-80);
+}
+
+export function countTags(games: { moves: { tags: string[]; mark: string }[]; accuracy: number; opening: string; you: "w" | "b"; result: string; id: string }[]) {
+  const counts: Partial<Record<WeakKey, number>> = {};
+  const openings = new Map<string, { wins: number; losses: number; draws: number }>();
+  for (const game of games) {
+    const key = `${game.you === "w" ? "Белые" : "Чёрные"}: ${game.opening || "Начало"}`;
+    const row = openings.get(key) ?? { wins: 0, losses: 0, draws: 0 };
+    if (game.result === "win") row.wins += 1;
+    else if (game.result === "loss") row.losses += 1;
+    else row.draws += 1;
+    openings.set(key, row);
+    for (const move of game.moves) {
+      if (move.mark === "best" || move.mark === "good") continue;
+      for (const tag of move.tags) counts[tag as WeakKey] = (counts[tag as WeakKey] ?? 0) + 1;
+    }
+  }
+  return { counts, openings };
+}
+
+export function assembleReport(
+  games: FocusGame[],
+  previous: Record<string, number> | undefined,
+  meta: { at: string; name: string; source: "chesscom" | "lichess" },
+): FocusReport {
+  const { counts, openings } = countTags(games);
+  const prev = previous as Partial<Record<WeakKey, number>> | undefined;
+  const top = topWeaknesses(counts, prev).map((item) => ({ ...item, href: WEAK_TEXT[item.key].href }));
+  const accuracy = games.length ? Math.round(games.reduce((sum, game) => sum + game.accuracy, 0) / games.length) : 0;
+  const lines = [`Разобрано партий: ${games.length}. Средняя точность ${accuracy}%.`, ...compareCounts(counts, previous ?? {})];
+  for (const [name, row] of openings) {
+    const total = row.wins + row.losses + row.draws;
+    if (total > 0 && row.losses >= row.wins) lines.push(`${name}: ${row.losses} поражений из ${total}.`);
+  }
+  return {
+    ...meta,
+    lines,
+    themes: puzzleThemes(counts),
+    games: games.length,
+    accuracy,
+    counts: counts as Record<string, number>,
+    deltas: compareCounts(counts, previous ?? {}),
+    top,
+    list: games.map((game) => ({ id: game.id, opening: game.opening, you: game.you, accuracy: game.accuracy, result: game.result })),
+  };
+}
+
+export function explainMove(tags: string[], bestSan: string): string {
+  const key = tags.find((tag) => !PHASE_KEYS.has(tag as WeakKey)) ?? tags[0];
+  const text = key ? WEAK_TEXT[key as WeakKey] : undefined;
+  return text ? `${text.meaning} Лучше: ${bestSan}.` : `Лучше было ${bestSan}.`;
+}

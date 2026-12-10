@@ -81,9 +81,14 @@ export function nextPuzzleRating(user: number, puzzle: number, correct: boolean)
   return Math.round(Math.min(1800, Math.max(400, updated)));
 }
 
+export function themeWeight(themes: string[], boost?: string[] | null): number {
+  if (!boost || boost.length === 0) return 1;
+  return themes.some((theme) => boost.includes(theme)) ? 4 : 1;
+}
+
 export function pickPuzzle(
   puzzles: Puzzle[],
-  options: { rating: number; themes?: string[] | null; avoid?: string[]; excludeId?: string },
+  options: { rating: number; themes?: string[] | null; avoid?: string[]; excludeId?: string; boost?: string[] | null },
 ): Puzzle | null {
   let pool = puzzles;
   if (options.themes && options.themes.length > 0) {
@@ -106,7 +111,7 @@ export function pickPuzzle(
     .map((puzzle) => ({ puzzle, distance: Math.abs(puzzle.rating - options.rating) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 28);
-  const weights = choices.map((choice) => 1 / (1 + choice.distance / 45));
+  const weights = choices.map((choice) => (1 / (1 + choice.distance / 45)) * themeWeight(choice.puzzle.themes, options.boost));
   let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
   for (let i = 0; i < choices.length; i += 1) {
     roll -= weights[i];

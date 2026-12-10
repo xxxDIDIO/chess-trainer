@@ -1,47 +1,127 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state";
-import { analyzeGames, sideFromName, type SpotGame } from "../lib/weakspots";
+import { assembleReport, collectPersonal, idsToAnalyze, weeklyTasks } from "../lib/deepfocus";
+import { runFocus, subscribeFocus, type FetchedGame, type FocusProgress } from "../lib/focusjob";
+import { sideFromName } from "../lib/weakspots";
+import { scheduleReview } from "../lib/srs";
 import { dateKey } from "../lib/dates";
+import { patchSettings } from "../lib/actions";
+import type { FocusGame } from "../types";
 
 export function FocusPage() {
-  const { update } = useApp();
-  const [text, setText] = useState("");
-  const [lines, setLines] = useState<string[]>([]);
+  const { state, today, update } = useApp();
+  const report = state.focusReport;
+  const [text, setText] = useState(report?.name || state.settings.username || "");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<FocusProgress>({ running: false, done: 0, total: 0, label: "" });
+
+  useEffect(() => subscribeFocus(setProgress), []);
 
   async function run() {
-    setBusy(true);
     setError("");
+    const rawName = text.trim();
+    const lichess = rawName.includes("lichess.org");
+    const name = rawName.replace(/\/$/, "").split("/").pop() ?? "";
+    const source = lichess ? "lichess" : "chesscom";
+    const max = state.settings.focusCount;
     try {
-      const name = text.trim().replace(/\/$/, "").split("/").pop() ?? "";
-      const lichess = text.includes("lichess.org");
-      const response = await fetch(`/api/games/${lichess ? "lichess" : "chesscom"}?user=${encodeURIComponent(name)}`);
+      const response = await fetch(`/api/games/${source}?user=${encodeURIComponent(name)}&max=${max}`);
       if (!response.ok) throw new Error("Не удалось скачать партии");
-      const raw = await response.json() as { white: string; black: string; moves: string[]; winner?: string; opening?: string }[];
-      const games: SpotGame[] = raw.map((game) => ({ ...game, you: sideFromName(game.white, game.black, name) }));
-      const report = analyzeGames(games);
-      setLines(report.lines);
-      update((state) => ({ ...state, focusReport: { at: dateKey(), name, lines: report.lines, themes: report.themes, games: report.games } }));
+      const fetched = (await response.json()) as FetchedGame[];
+      const fresh = fetched.filter((game) => idsToAnalyze([game.id], state.focusGames).length > 0);
+      const apply = (game: FocusGame) => {
+        update((current) => {
+          const focusGames = { ...current.focusGames, [game.id]: game };
+          const puzzles = collectPersonal([game]).filter((item) => !current.personalPuzzles.some((have) => have.id === item.id));
+          let reviews = current.reviews;
+          for (const puzzle of puzzles) reviews = scheduleReview(reviews, puzzle.id, false, today);
+          return { ...current, focusGames, personalPuzzles: [...current.personalPuzzles, ...puzzles].slice(-80), reviews };
+        });
+      };
+      await runFocus(fresh, (game) => (sideFromName(game.white, game.black, name) === "white" ? "w" : "b"), state.settings.focusMs, apply);
+      update((current) => {
+        const chosen = fetched.map((game) => current.focusGames[game.id]).filter(Boolean);
+        const next = assembleReport(chosen, current.focusReport?.counts, { at: dateKey(), name, source });
+        return { ...current, focusReport: next };
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не получилось");
-    } finally {
-      setBusy(false);
     }
   }
+
+  const width = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
     <main className="page">
       <h1>Слабые места</h1>
-      <p className="quiet">Вставь имя или ссылку на профиль chess.com или Lichess. Разберём последние партии.</p>
+      <p className="quiet">Последние партии разбирает Stockfish (GPL-3.0, лёгкая сеть). Пока идёт разбор, можно открывать другие разделы.</p>
       <section className="panel form">
-        <input value={text} placeholder="https://www.chess.com/member/Bigbobiss" onChange={(event) => setText(event.target.value)} />
-        <button type="button" className="btn" disabled={busy} onClick={() => void run()}>{busy ? "Смотрю партии…" : "Разобрать"}</button>
+        <label>
+          Имя или ссылка
+          <input value={text} placeholder="https://www.chess.com/member/Bigbobiss" onChange={(event) => setText(event.target.value)} />
+        </label>
+        <label>
+          Сколько партий: {state.settings.focusCount}
+          <input type="range" min={5} max={50} value={state.settings.focusCount} onChange={(event) => update((current) => patchSettings(current, { focusCount: Number(event.target.value) }))} />
+        </label>
+        <label>
+          Время на ход: {state.settings.focusMs} мс
+          <input type="range" min={300} max={500} step={50} value={state.settings.focusMs} onChange={(event) => update((current) => patchSettings(current, { focusMs: Number(event.target.value) }))} />
+        </label>
+        <button type="button" className="btn" disabled={progress.running} onClick={() => void run()}>{progress.running ? "Разбираю…" : "Обновить"}</button>
+        {progress.running && (
+          <div className="bar" aria-label={progress.label}>
+            <span style={{ width: `${width}%` }} />
+          </div>
+        )}
+        {progress.running && <p className="quiet">{progress.label}: {progress.done} из {progress.total}</p>}
         {error && <p className="quiet warn">{error}</p>}
-        {lines.map((line) => <p key={line}>{line}</p>)}
-        {lines.length > 0 && <Link className="btn" to="/puzzles?mode=themed">Задачи на эти темы</Link>}
       </section>
+      {report && (
+        <>
+          <section className="panel">
+            <h2>Главное</h2>
+            <p>Средняя точность {report.accuracy}% за {report.games} партий.</p>
+            {report.top.map((item) => (
+              <article key={item.key}>
+                <h3>{item.title} · {item.count}</h3>
+                <p>{item.meaning}</p>
+                <p className="quiet">{item.fix} {item.delta}</p>
+                <Link to={item.href}>Тренировать</Link>
+              </article>
+            ))}
+            {report.deltas.map((line) => <p key={line}>{line}</p>)}
+          </section>
+          <section className="panel">
+            <h2>Точность партий</h2>
+            <div className="bars">
+              {report.list.map((game) => (
+                <div key={game.id} className="bar-col" title={game.opening}>
+                  <span style={{ height: `${game.accuracy}%` }} />
+                  <small>{game.accuracy}</small>
+                </div>
+              ))}
+            </div>
+            <ul className="plain-list">
+              {report.list.map((game) => (
+                <li key={game.id}>
+                  <Link to={`/focus/game?id=${encodeURIComponent(game.id)}`}>{game.opening}</Link>
+                  <span>{game.you === "w" ? "белые" : "чёрные"} · {game.accuracy}% · {game.result === "win" ? "победа" : game.result === "loss" ? "поражение" : "ничья"}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {report.lines.map((line) => <p key={line}>{line}</p>)}
+          <p className="quiet">План из этих слабостей виден на странице «Сегодня». Свои ошибки — в задачах, вкладка «Мои ошибки».</p>
+        </>
+      )}
+      <p className="footnote">Движок Stockfish, GPL-3.0. Текст лицензии: /stockfish/COPYING.txt</p>
     </main>
   );
+}
+
+export function weeklyPlan(report: { counts: Record<string, number> } | null) {
+  if (!report) return [];
+  return weeklyTasks(report.counts);
 }

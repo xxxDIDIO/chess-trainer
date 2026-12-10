@@ -41,6 +41,12 @@ function mergeThemes(left: Record<string, ThemeStat>, right: Record<string, Them
   return next;
 }
 
+function mergePuzzles(left: AppState["personalPuzzles"], right: AppState["personalPuzzles"]): AppState["personalPuzzles"] {
+  const map = new Map<string, AppState["personalPuzzles"][number]>();
+  for (const item of [...right, ...left]) map.set(item.id, item);
+  return [...map.values()].slice(-80);
+}
+
 function mergeReviews(left: AppState["reviews"], right: AppState["reviews"]): AppState["reviews"] {
   const map = new Map<string, AppState["reviews"][number]>();
   for (const item of [...right, ...left]) {
@@ -93,6 +99,8 @@ export function mergeAppState(local: AppState, remote: AppState | null): AppStat
       premove: preferEdited(local.settings, remote.settings, "premove"),
       dailyGoal: preferEdited(local.settings, remote.settings, "dailyGoal"),
       puzzleRd: Math.min(local.settings.puzzleRd, remote.settings.puzzleRd),
+      focusCount: preferEdited(local.settings, remote.settings, "focusCount"),
+      focusMs: preferEdited(local.settings, remote.settings, "focusMs"),
       lichessToken: local.settings.lichessToken,
     },
     days,
@@ -104,6 +112,8 @@ export function mergeAppState(local: AppState, remote: AppState | null): AppStat
     attempts: [...remote.attempts, ...local.attempts].slice(-400),
     reviews: mergeReviews(local.reviews, remote.reviews),
     focusReport: !local.focusReport ? remote.focusReport : !remote.focusReport ? local.focusReport : local.focusReport.at >= remote.focusReport.at ? local.focusReport : remote.focusReport,
+    focusGames: { ...remote.focusGames, ...local.focusGames },
+    personalPuzzles: mergePuzzles(local.personalPuzzles, remote.personalPuzzles),
     course: { practiced: uniq([...local.course.practiced, ...remote.course.practiced]) },
   });
   merged.settings.lichessToken = local.settings.lichessToken;

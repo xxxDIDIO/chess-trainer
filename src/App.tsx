@@ -15,6 +15,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { CoursePage } from "./pages/CoursePage";
 import { FocusPage } from "./pages/FocusPage";
+import { FocusReviewPage } from "./pages/FocusReviewPage";
 import { EndgamePage } from "./pages/EndgamePage";
 import { VisionPage } from "./pages/VisionPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -32,6 +33,7 @@ export function App() {
             <Route path="/openings" element={<OpeningsPage />} />
             <Route path="/course" element={<CoursePage />} />
             <Route path="/focus" element={<FocusPage />} />
+            <Route path="/focus/game" element={<FocusReviewPage />} />
             <Route path="/endgame" element={<EndgamePage />} />
             <Route path="/vision" element={<VisionPage />} />
             <Route path="/progress" element={<ProgressPage />} />

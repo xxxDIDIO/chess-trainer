@@ -46,13 +46,15 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     chessRef.current = new Chess(puzzle.fen);
     setFen(puzzle.fen);
     setPly(0);
-    setPhase("opp");
-    setMessage("Смотри ход соперника");
+    const userFirst = Boolean(puzzle.userFirst);
+    setPhase(userFirst ? "user" : "opp");
+    setMessage(userFirst ? "Найди лучший ход" : "Смотри ход соперника");
     setHintLevel(0);
     setLastMove(null);
     setTone("");
     session.current = freshSession();
     finished.current = false;
+    if (userFirst) return;
     const id = window.setTimeout(() => playEngineMove(0), 420);
     return () => window.clearTimeout(id);
     // playEngineMove is recreated each puzzle via the key on this component

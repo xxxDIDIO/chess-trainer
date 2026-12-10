@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../state";
 import { buildChecklist, currentStreak, displayName, hasActivity, isComplete, type CheckItem } from "../lib/plan";
 import { solvedToday } from "../lib/puzzleflow";
+import { weeklyTasks } from "../lib/deepfocus";
 import { suggestLesson } from "../lib/lessons";
 import { addDays, formatDayKey, formatLongDate, plural } from "../lib/dates";
 import { chessComError, loadChessCom } from "../lib/chesscom";
@@ -106,6 +107,14 @@ export function TodayPage() {
           <div className="bar" aria-hidden="true">
             <span style={{ width: `${Math.min(100, (solvedToday(state.days[today]) / state.settings.dailyGoal) * 100)}%` }} />
           </div>
+          {state.focusReport && weeklyTasks(state.focusReport.counts).length > 0 && (
+            <div>
+              <p className="quiet">План на неделю по слабым местам</p>
+              {weeklyTasks(state.focusReport.counts).map((item) => (
+                <p key={item.title}><Link to={item.href}>{item.title}</Link> — {item.detail}</p>
+              ))}
+            </div>
+          )}
           {liveRating != null && <p className="rating-chip">Рапид {liveRating}</p>}
         </div>
         <div className="hero-side">

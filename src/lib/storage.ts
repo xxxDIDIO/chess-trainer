@@ -1,4 +1,4 @@
-import type { AppState, DayLog, Settings, Targets } from "../types";
+import type { AppState, DayLog, FocusGame, FocusReport, Puzzle, Settings, Targets } from "../types";
 import { DEFAULT_PIECE_SET, isPieceSet } from "./pieces";
 
 export const STORAGE_KEY = "egor-chess-v1";
@@ -47,6 +47,8 @@ export function defaultSettings(): Settings {
     premove: true,
     dailyGoal: 15,
     puzzleRd: 180,
+    focusCount: 15,
+    focusMs: 400,
   };
 }
 
@@ -62,6 +64,8 @@ export function defaultState(): AppState {
     attempts: [],
     reviews: [],
     focusReport: null,
+    focusGames: {},
+    personalPuzzles: [],
     course: { practiced: [] },
   };
 }
@@ -94,6 +98,38 @@ function normalizeDay(value: unknown): DayLog {
     ratingLogged: Boolean(day.ratingLogged),
     manual: day.manual && typeof day.manual === "object" ? { ...day.manual } : {},
   };
+}
+
+function normalizeFocus(raw: FocusReport | null | undefined): FocusReport | null {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.themes)) return null;
+  return {
+    at: typeof raw.at === "string" ? raw.at : "",
+    name: typeof raw.name === "string" ? raw.name : "",
+    source: raw.source === "lichess" ? "lichess" : "chesscom",
+    lines: Array.isArray(raw.lines) ? raw.lines.filter((line) => typeof line === "string") : [],
+    themes: raw.themes.filter((theme) => typeof theme === "string"),
+    games: numberOr(raw.games, 0),
+    accuracy: numberOr(raw.accuracy, 0),
+    counts: raw.counts && typeof raw.counts === "object" ? raw.counts : {},
+    deltas: Array.isArray(raw.deltas) ? raw.deltas.filter((line) => typeof line === "string") : [],
+    top: Array.isArray(raw.top) ? raw.top : [],
+    list: Array.isArray(raw.list) ? raw.list : [],
+  };
+}
+
+function normalizeFocusGames(raw: Record<string, FocusGame> | undefined): Record<string, FocusGame> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, FocusGame> = {};
+  for (const [id, game] of Object.entries(raw)) {
+    if (!game || !Array.isArray(game.moves) || !Array.isArray(game.sans)) continue;
+    out[id] = game;
+  }
+  return out;
+}
+
+function normalizePuzzles(raw: Puzzle[] | undefined): Puzzle[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item) => item && typeof item.id === "string" && typeof item.fen === "string" && Array.isArray(item.moves)).slice(-80);
 }
 
 export function normalizeState(raw: unknown): AppState {
@@ -130,6 +166,8 @@ export function normalizeState(raw: unknown): AppState {
       premove: settings.premove !== false,
       dailyGoal: Math.max(5, Math.min(100, Math.round(numberOr(settings.dailyGoal, 15)))),
       puzzleRd: Math.max(60, Math.min(350, Math.round(numberOr(settings.puzzleRd, 180)))),
+      focusCount: Math.max(5, Math.min(50, Math.round(numberOr(settings.focusCount, 15)))),
+      focusMs: Math.max(300, Math.min(500, Math.round(numberOr(settings.focusMs, 400)))),
     },
     days,
     themeStats: data.themeStats && typeof data.themeStats === "object" ? data.themeStats : {},
@@ -145,7 +183,9 @@ export function normalizeState(raw: unknown): AppState {
     reviews: Array.isArray(data.reviews)
       ? data.reviews.filter((item) => item && typeof item.id === "string" && typeof item.due === "string")
       : [],
-    focusReport: data.focusReport && typeof data.focusReport === "object" && Array.isArray(data.focusReport.themes) ? data.focusReport : null,
+    focusReport: normalizeFocus(data.focusReport),
+    focusGames: normalizeFocusGames(data.focusGames),
+    personalPuzzles: normalizePuzzles(data.personalPuzzles),
     course: {
       practiced: Array.isArray(data.course?.practiced) ? data.course.practiced.filter((id) => typeof id === "string") : [],
     },

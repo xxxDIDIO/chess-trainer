@@ -61,13 +61,60 @@ export type Settings = {
   premove: boolean;
   dailyGoal: number;
   puzzleRd: number;
+  focusCount: number;
+  focusMs: number;
 };
 
 export type PuzzleAttempt = { date: string; ok: boolean; ms: number; rating: number };
 
 export type ReviewItem = { id: string; due: string; step: number };
 
-export type FocusReport = { at: string; name: string; lines: string[]; themes: string[]; games: number };
+export type FocusMove = {
+  ply: number;
+  san: string;
+  uci: string;
+  best: string;
+  mark: "best" | "good" | "inaccuracy" | "mistake" | "blunder";
+  accuracy: number;
+  tags: string[];
+  fen: string;
+};
+
+export type FocusGame = {
+  id: string;
+  opening: string;
+  you: "w" | "b";
+  white: string;
+  black: string;
+  accuracy: number;
+  result: string;
+  sans: string[];
+  moves: FocusMove[];
+};
+
+export type FocusTop = {
+  key: string;
+  title: string;
+  meaning: string;
+  fix: string;
+  count: number;
+  delta: string;
+  href: string;
+};
+
+export type FocusReport = {
+  at: string;
+  name: string;
+  source: "chesscom" | "lichess";
+  lines: string[];
+  themes: string[];
+  games: number;
+  accuracy: number;
+  counts: Record<string, number>;
+  deltas: string[];
+  top: FocusTop[];
+  list: { id: string; opening: string; you: "w" | "b"; accuracy: number; result: string }[];
+};
 
 export type CourseProgress = { practiced: string[] };
 
@@ -82,6 +129,8 @@ export type AppState = {
   attempts: PuzzleAttempt[];
   reviews: ReviewItem[];
   focusReport: FocusReport | null;
+  focusGames: Record<string, FocusGame>;
+  personalPuzzles: Puzzle[];
   course: CourseProgress;
 };
 
@@ -91,6 +140,8 @@ export type Puzzle = {
   moves: string[];
   rating: number;
   themes: string[];
+  /** The solver moves first. Used for mistakes taken from the player's own games. */
+  userFirst?: boolean;
 };
 
 export type ChessComPlayer = {
