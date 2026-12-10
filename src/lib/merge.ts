@@ -1,5 +1,5 @@
-import type { AppState, DayLog, ThemeStat } from "../types";
-import { emptyDay, normalizeState } from "./storage";
+import type { AppState, DayLog, Settings, ThemeStat } from "../types";
+import { defaultSettings, emptyDay, normalizeState } from "./storage";
 
 function uniq(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
@@ -41,6 +41,16 @@ function mergeThemes(left: Record<string, ThemeStat>, right: Record<string, Them
   return next;
 }
 
+function same(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** Keep this device's choice when it was changed. An untouched default must not wipe the account. */
+function preferEdited<K extends keyof Settings>(local: Settings, remote: Settings, key: K): Settings[K] {
+  const fallback = defaultSettings()[key];
+  return same(local[key], fallback) ? remote[key] : local[key];
+}
+
 /** Union by date, keep the larger progress. The Lichess token stays on this device. */
 export function mergeAppState(local: AppState, remote: AppState | null): AppState {
   if (!remote) return local;
@@ -61,10 +71,17 @@ export function mergeAppState(local: AppState, remote: AppState | null): AppStat
     ...local,
     settings: {
       ...remote.settings,
-      ...local.settings,
-      username: local.settings.username.trim() || remote.settings.username,
-      lichessUsername: local.settings.lichessUsername.trim() || remote.settings.lichessUsername,
+      username: preferEdited(local.settings, remote.settings, "username"),
+      lichessUsername: preferEdited(local.settings, remote.settings, "lichessUsername"),
+      explorerRatings: preferEdited(local.settings, remote.settings, "explorerRatings"),
+      targets: preferEdited(local.settings, remote.settings, "targets"),
       puzzleRating: Math.max(local.settings.puzzleRating, remote.settings.puzzleRating),
+      appearance: preferEdited(local.settings, remote.settings, "appearance"),
+      boardTheme: preferEdited(local.settings, remote.settings, "boardTheme"),
+      pieceSet: preferEdited(local.settings, remote.settings, "pieceSet"),
+      sound: preferEdited(local.settings, remote.settings, "sound"),
+      volume: preferEdited(local.settings, remote.settings, "volume"),
+      premove: preferEdited(local.settings, remote.settings, "premove"),
       lichessToken: local.settings.lichessToken,
     },
     days,

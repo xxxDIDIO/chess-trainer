@@ -12,7 +12,12 @@ export default async (req: Request) => {
   }
   if (req.method === "PUT") {
     const body = await req.json();
-    await store.setJSON(user.id, body);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return new Response("Некорректные данные", { status: 400 });
+    }
+    const record = body as { settings?: { lichessToken?: string } };
+    if (record.settings && typeof record.settings === "object") record.settings.lichessToken = "";
+    await store.setJSON(user.id, record);
     return Response.json({ ok: true });
   }
   return new Response("Метод не поддерживается", { status: 405 });

@@ -27,6 +27,22 @@ describe("account merge", () => {
     expect(stateForServer(merged).settings.lichessToken).toBe("");
   });
 
+  it("does not let an untouched device wipe saved settings", () => {
+    const local = defaultState();
+    local.settings.pieceSet = "chessnut";
+    const remote = defaultState();
+    remote.settings.appearance = "light";
+    remote.settings.sound = false;
+    remote.settings.targets = { ...remote.settings.targets, games: 1 };
+    remote.settings.puzzleRating = 900;
+    const merged = mergeAppState(local, remote);
+    expect(merged.settings.pieceSet).toBe("chessnut");
+    expect(merged.settings.appearance).toBe("light");
+    expect(merged.settings.sound).toBe(false);
+    expect(merged.settings.targets.games).toBe(1);
+    expect(merged.settings.puzzleRating).toBe(900);
+  });
+
   it("keeps a saved username when this device has none", () => {
     const local = defaultState();
     const remote = defaultState();
