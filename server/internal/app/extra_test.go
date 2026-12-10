@@ -57,6 +57,9 @@ func TestLoginLockAndReset(t *testing.T) {
 
 func TestParseGamesAndBackups(t *testing.T) {
 	games := ParseLichess([]byte(`{"id":"abc","winner":"white","moves":"e4 e5","opening":{"name":"Italian"},"players":{"white":{"user":{"name":"A"}},"black":{"user":{"name":"B"}}}}` + "\n"))
+	if clocksFromPGN("1. e4 {[%clk 0:10:00]} e5 {[%clk 0:09:40]}")[0] != 600 {
+		t.Fatal("clock")
+	}
 	if len(games) != 1 || games[0].Opening != "Italian" || len(games[0].Moves) != 2 {
 		t.Fatalf("%+v", games)
 	}

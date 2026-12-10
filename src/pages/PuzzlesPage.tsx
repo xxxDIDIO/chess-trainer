@@ -61,9 +61,9 @@ export function PuzzlesPage() {
       excludeId: current?.id,
     });
     setCurrent(next);
-    // Only pick when the filters or the round change. Rating updates must not swap the puzzle mid-solve.
+    // Rating, repetition and the solved counter update state. They must not replace the puzzle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [puzzles, themes, round, today, state.reviews]);
+  }, [puzzles, themes, round, today]);
 
   function setMode(next: Mode) {
     const query = new URLSearchParams(params);
@@ -140,8 +140,8 @@ export function PuzzlesPage() {
       }}
       onFinished={(outcome) => {
         if (outcome === "solved") update((app) => notePuzzleSolved(app, today, mode, current.id));
-        if (outcome !== "failed") window.setTimeout(() => setRound((value) => value + 1), outcome === "solved" ? 700 : 400);
       }}
+      onNext={() => setRound((value) => value + 1)}
     />
   );
 }

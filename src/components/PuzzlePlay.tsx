@@ -4,6 +4,7 @@ import type { Puzzle } from "../types";
 import { playUci, solverColor, uciOf } from "../lib/notation";
 import { THEME_LABELS } from "../lib/puzzles";
 import { whyBest } from "../lib/explain";
+import { freshSession, rightMove, showSolution, wrongMove, type PuzzleSession } from "../lib/puzzleflow";
 import { Board } from "./Board";
 import { playSound } from "../lib/sounds";
 import type { ReactNode } from "react";
@@ -16,9 +17,10 @@ type Props = {
   side?: ReactNode;
   onAttempt: (correct: boolean) => void;
   onFinished: (outcome: Outcome) => void;
+  onNext?: () => void;
 };
 
-export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished }: Props) {
+export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished, onNext }: Props) {
   const chessRef = useRef(new Chess(puzzle.fen));
   const [fen, setFen] = useState(puzzle.fen);
   const [ply, setPly] = useState(0);
@@ -27,7 +29,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
   const [hintLevel, setHintLevel] = useState(0);
   const [lastMove, setLastMove] = useState<[string, string] | null>(null);
   const [tone, setTone] = useState<"" | "good" | "bad">("");
-  const tried = useRef(false);
+  const session = useRef<PuzzleSession>(freshSession());
   const finished = useRef(false);
   const timer = useRef<number | null>(null);
   const onAttemptRef = useRef(onAttempt);
@@ -49,7 +51,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     setHintLevel(0);
     setLastMove(null);
     setTone("");
-    tried.current = false;
+    session.current = freshSession();
     finished.current = false;
     const id = window.setTimeout(() => playEngineMove(0), 420);
     return () => window.clearTimeout(id);
@@ -65,13 +67,21 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     onFinishedRef.current(outcome);
   }
 
+  function markSolved() {
+    const result = rightMove(session.current, true);
+    session.current = result.session;
+    if (result.countSuccess) onAttemptRef.current(true);
+    setPhase("solved");
+    setMessage("Верно");
+    setTone("good");
+    playSound("correct");
+    finish("solved");
+  }
+
   function playEngineMove(index: number) {
     const uci = puzzle.moves[index];
     if (!uci) {
-      setPhase("solved");
-      setMessage("Верно");
-      setTone("good");
-      finish("solved");
+      markSolved();
       return;
     }
     playUci(chessRef.current, uci);
@@ -80,11 +90,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     const next = index + 1;
     setPly(next);
     if (next >= puzzle.moves.length) {
-      setPhase("solved");
-      setMessage("Верно");
-      setTone("good");
-      playSound("correct");
-      finish("solved");
+      markSolved();
       return;
     }
     setPhase("user");
@@ -105,21 +111,15 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     if (uci !== expected) {
       setTone("bad");
       playSound("wrong");
-      setMessage(strict ? "Неверно" : "Не так. Попробуй другой ход");
-      window.setTimeout(() => setTone(""), 360);
-      if (!tried.current) {
-        tried.current = true;
-        onAttemptRef.current(false);
-      }
+      setMessage("Неверно");
+      const result = wrongMove(session.current);
+      session.current = result.session;
+      if (result.countFail) onAttemptRef.current(false);
       if (strict) {
         setPhase("failed");
         finish("failed");
       }
       return false;
-    }
-    if (!tried.current) {
-      tried.current = true;
-      onAttemptRef.current(true);
     }
     playUci(chessRef.current, uci);
     setFen(chessRef.current.fen());
@@ -128,11 +128,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
     const next = ply + 1;
     setPly(next);
     if (next >= puzzle.moves.length) {
-      setPhase("solved");
-      setMessage("Верно");
-      setTone("good");
-      playSound("correct");
-      finish("solved");
+      markSolved();
       return true;
     }
     setPhase("opp");
@@ -145,6 +141,7 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
 
   function reveal() {
     if (phase === "solved" || phase === "revealed" || finished.current) return;
+    session.current = showSolution(session.current);
     setPhase("revealed");
     finish("revealed");
     const rest = puzzle.moves.slice(ply);
@@ -207,7 +204,12 @@ export function PuzzlePlay({ puzzle, strict = false, side, onAttempt, onFinished
           )}
           {!strict && phase !== "solved" && phase !== "revealed" && (
             <button type="button" className="btn ghost" onClick={reveal}>
-              Решение
+              Показать решение
+            </button>
+          )}
+          {!strict && (phase === "solved" || phase === "revealed") && onNext && (
+            <button type="button" className="btn" onClick={onNext}>
+              Далее
             </button>
           )}
         </div>

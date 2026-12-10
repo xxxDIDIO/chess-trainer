@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../state";
 import { buildChecklist, currentStreak, displayName, hasActivity, isComplete, type CheckItem } from "../lib/plan";
+import { solvedToday } from "../lib/puzzleflow";
 import { suggestLesson } from "../lib/lessons";
 import { addDays, formatDayKey, formatLongDate, plural } from "../lib/dates";
 import { chessComError, loadChessCom } from "../lib/chesscom";
@@ -101,9 +102,9 @@ export function TodayPage() {
           {selected === today && state.days[addDays(today, -1)] && !isComplete(state.days[addDays(today, -1)], state.settings.targets, streakLesson.lesson) && (
             <p className="quiet">Вчерашний день не закрыт. Стрелкой назад можно доделать его сейчас.</p>
           )}
-          <p className="quiet">Задачи сегодня: {Math.min(state.days[today]?.puzzles.length ?? 0, state.settings.dailyGoal)} из {state.settings.dailyGoal}</p>
+          <p className="quiet">Задачи сегодня: {Math.min(solvedToday(state.days[today]), state.settings.dailyGoal)} из {state.settings.dailyGoal}</p>
           <div className="bar" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, ((state.days[today]?.puzzles.length ?? 0) / state.settings.dailyGoal) * 100)}%` }} />
+            <span style={{ width: `${Math.min(100, (solvedToday(state.days[today]) / state.settings.dailyGoal) * 100)}%` }} />
           </div>
           {liveRating != null && <p className="rating-chip">Рапид {liveRating}</p>}
         </div>
